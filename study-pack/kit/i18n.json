@@ -320,7 +320,18 @@
    "conf": "n[ãa]o (percebo|percebi|entendo|entendi|compreendo|estou a perceber)|confus|n[ãa]o faz sentido|perdid[oa]",
    "noteReq": "(guard|escrev|faz|cri|anot|regist|apont)\\w*\\s.{0,40}nota|nota\\s.{0,20}(disto|sobre|aqui)|anota(r)?\\b|toma nota",
    "savedOn": "Nota guardada em {where} ✓",
-   "noteSys": "\nO aluno pediu para guardar uma nota: a página guarda-a sozinha neste bloco. Responde com a explicação clara que deve ficar na nota (curta, passo a passo). Nunca digas que não consegues guardar notas."
+   "noteSys": "\nO aluno pediu para guardar uma nota: a página guarda-a sozinha neste bloco. Responde com a explicação clara que deve ficar na nota (curta, passo a passo). Nunca digas que não consegues guardar notas.",
+   "understand": "Como perceber o aluno: escreve depressa, com erros, abreviaturas e às vezes mistura português, francês e inglês. Procura o que ele quer dizer, não as palavras exatas. As perguntas são quase sempre sobre o bloco e o trabalho abaixo («isto», «aqui», «porque está errado», «o passo 2» referem-se a este bloco, à resolução dele ou à correção). Responde primeiro exatamente ao que foi perguntado, logo na primeira frase, e só depois explica. Se a pergunta se puder ler de duas maneiras muito diferentes, diz numa linha como a percebeste e responde; só faz uma pergunta de volta se não conseguires mesmo responder. Se o aluno contestar uma correção, verifica tu mesmo o cálculo em vez de repetir a correção: a correção pode estar errada, e se estiver di-lo.",
+   "work": {
+    "head": "O que o aluno já fez neste bloco:",
+    "opts": "Opções:",
+    "pick": "Opção escolhida pelo aluno:",
+    "right": "Opção certa:",
+    "ans": "Resolução escrita pelo aluno:",
+    "files": "Ficheiros juntados pelo aluno (enviados como imagens quando possível):",
+    "grade": "Correção já dada pelo Claude:",
+    "key": "Resolução de referência:"
+   }
   },
   "gc": {
    "title": "Calculadora gráfica",
@@ -853,7 +864,18 @@
    "conf": "je ne comprends|pas compris|comprends pas|confus|perdu|ça n'a pas de sens",
    "noteReq": "(écri|enregistr|sauvegard|garde|fai|cré|not)\\w*\\s.{0,40}note|prends? (une )?note|\\bnote[- ]le\\b|en note",
    "savedOn": "Note enregistrée sur {where} ✓",
-   "noteSys": "\nL'élève demande d'enregistrer une note : la page l'enregistre toute seule sur ce bloc. Réponds avec l'explication claire qui doit figurer dans la note (courte, pas à pas). Ne dis jamais que tu ne peux pas enregistrer de notes."
+   "noteSys": "\nL'élève demande d'enregistrer une note : la page l'enregistre toute seule sur ce bloc. Réponds avec l'explication claire qui doit figurer dans la note (courte, pas à pas). Ne dis jamais que tu ne peux pas enregistrer de notes.",
+   "understand": "Comment comprendre l'élève : il écrit vite, avec des fautes, des abréviations et parfois en mélangeant français, portugais et anglais. Cherche ce qu'il veut dire, pas les mots exacts. Ses questions portent presque toujours sur le bloc et le travail ci-dessous (« ça », « ici », « pourquoi c'est faux », « l'étape 2 » renvoient à ce bloc, à sa résolution ou à la correction). Réponds d'abord exactement à la question posée, dès la première phrase, puis explique. Si la question peut se lire de deux façons très différentes, dis en une ligne comment tu la comprends, puis réponds ; ne pose une question en retour que si tu ne peux vraiment pas répondre. Si l'élève conteste une correction, revérifie toi-même le calcul au lieu de répéter la correction : la correction peut être fausse, et si c'est le cas dis-le.",
+   "work": {
+    "head": "Ce que l'élève a déjà fait sur ce bloc :",
+    "opts": "Options :",
+    "pick": "Option choisie par l'élève :",
+    "right": "Bonne option :",
+    "ans": "Résolution écrite par l'élève :",
+    "files": "Fichiers joints par l'élève (envoyés en images quand c'est possible) :",
+    "grade": "Correction déjà donnée par Claude :",
+    "key": "Résolution de référence :"
+   }
   },
   "gc": {
    "title": "Calculatrice graphique",
@@ -1387,7 +1409,18 @@
    "conf": "don'?t (get|understand)|confus|lost|doesn'?t make sense|not clear",
    "noteReq": "(save|write|make|take|add|keep)\\w*\\s.{0,30}note|note (this|that|it)|\\bnote down\\b",
    "savedOn": "Note saved on {where} ✓",
-   "noteSys": "\nThe student asked to save a note: the page saves it on this block by itself. Answer with the clear explanation that should go in the note (short, step by step). Never say you can't save notes."
+   "noteSys": "\nThe student asked to save a note: the page saves it on this block by itself. Answer with the clear explanation that should go in the note (short, step by step). Never say you can't save notes.",
+   "understand": "How to understand the student: they type fast, with typos, abbreviations and sometimes a mix of English, French and Portuguese. Look for what they mean, not the exact words. Their questions are almost always about the block and the work below (\"this\", \"here\", \"why is it wrong\", \"step 2\" refer to this block, their working or the correction). Answer exactly what was asked first, in the first sentence, then explain. If the question can be read in two very different ways, say in one line how you read it, then answer; only ask back if you really cannot answer. If the student disputes a correction, redo the computation yourself instead of repeating it: the correction can be wrong, and if it is, say so.",
+   "work": {
+    "head": "What the student has already done on this block:",
+    "opts": "Options:",
+    "pick": "Student's choice:",
+    "right": "Correct option:",
+    "ans": "Student's written working:",
+    "files": "Files attached by the student (sent as images when possible):",
+    "grade": "Correction already given by Claude:",
+    "key": "Reference solution:"
+   }
   },
   "gc": {
    "title": "Graph calculator",
