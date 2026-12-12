@@ -381,6 +381,7 @@ const Tutor=(function(){
   function instr(){
     const n=topicOf(); if(ctx) ctx=fresh(ctx);
     let s=tf(U.sys,{course:PACK.course,title:PACK.title,langName:T.langName,topics:Object.entries(PACK.topics).map(([k,v])=>k+' '+v).join('; '),n,name:PACK.topics[n],text:topicText(n)});
+    const src=Course.text(n,9000); if(src) s+='\n\n'+tf(U.course,{text:src});
     s+='\n\n'+U.understand;
     if(ctx&&ctx.text){ s+=tf(U.ctx,{label:ctx.label,text:ctx.text})+work(ctx); if(ctx.kind==='ex'&&!ctx.attempted) s+=U.noSpoil; }
     const last=[...conv].reverse().find(m=>m.role==='user'); if(last&&NOTEREQ.test(last.content)) s+=U.noteSys;
@@ -872,6 +873,15 @@ const Attach=(function(){
   return {bind,collect,clear};
 })();
 
+/* ===== course passages: what the user's own sources say about each topic (pack-course), for the tutor and the grader ===== */
+const Course=(function(){
+  let data=null;
+  function all(){ if(data) return data; try{ const el=document.getElementById('pack-course'); data=el?JSON.parse(el.textContent):{}; }catch(e){ data={}; } return data; }
+  /* -> '[ref]\npassage\n\n[ref]\npassage…' cut at max characters, '' when the pack has none */
+  function text(n,max){ let out=''; for(const x of all()[String(n)]||[]){ const piece='['+x.ref+']\n'+String(x.text).trim()+'\n\n'; if(out.length+piece.length>max){ if(!out) out=piece.slice(0,max); break; } out+=piece; } return out.trim(); }
+  return {text};
+})();
+
 /* ===== Grade: correction by Claude (kit 6) =====
    The model checks the working first in a hidden <check> block, then gives the verdict,
    so the feedback can't contradict itself. A regrade passes the previous correction,
@@ -881,6 +891,7 @@ const Grade=(function(){
   function prompt(ex,typed,hasImg,prev){
     const os=$$('.opt',ex).map(o=>{const L=$('.L',o); return (L?L.textContent+') ':'')+readable($('.ot',o)||o).trim();});
     let p=tf(T.gradePrompt,{course:PACK.course,langName:T.langName,q:readable($('.q',ex))+(os.length?'\n'+os.join('\n'):''),key:readable($('.key',ex),'button,.self'),img:hasImg?T.imgNote:'',ans:typed||T.seeImage});
+    const src=Course.text(ex.dataset.topic||CUR_TOPIC||1,5000); if(src) p+='\n\n'+tf(T.gradeCourse,{text:src});
     if(prev&&prev.txt) p+='\n\n'+tf(T.gradePrev,{prev:prev.txt.slice(0,CUT),pv:T.verdict[prev.v||'none'],pans:(prev.ans||T.photoWord).slice(0,800)});
     return p;
   }

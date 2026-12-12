@@ -233,6 +233,16 @@
    "level": 3
   }
  ],
+ "source": [
+  {
+   "ref": "Ficha 1, Resumo teórico",
+   "text": "Módulo: $|x|=x$ se $x\\ge0$ e $|x|=-x$ se $x<0$. Geometricamente, $|x-a|$ é a distância entre $x$ e $a$ na reta real."
+  },
+  {
+   "ref": "Aula 2, p. 3",
+   "text": "Para $a>0$: $|u|<a \\Leftrightarrow -a<u<a$ (condição «e»); $|u|>a \\Leftrightarrow u<-a \\lor u>a$ (condição «ou»). Nos exercícios escrevemos sempre o conjunto-solução como intervalo ou reunião de intervalos."
+  }
+ ],
  "parts": {
   "active_recall": {
    "questions": [

@@ -21,6 +21,8 @@ def main(d, files):
     for f in files:
         s = open(f, encoding='utf-8').read()
         cfg, src = block(s, 'pack-config'), block(s, 'pack-src')
+        for n, passages in (block(s, 'pack-course') or {}).items():
+            topics.setdefault(int(n), {'n': int(n)})['source'] = passages
         if not cfg or src is None:
             old.append(f); continue
         page = cfg.pop('page'); cfg.pop('built', None); built.add(cfg.pop('kit', 'study-pack kit ?'))

@@ -58,6 +58,8 @@ def load_pack(d):
         validate_map(mp, pack)
     return pack, topics, plan, mp, ts
 
+SOURCE_MAX = 12000   # characters of course passages per topic, sent to the tutor and the grader
+
 def validate(pack, topics, plan):
     req = ['slug', 'course', 'short', 'lang', 'theme', 'font', 'features', 'topics', 'urls']
     for k in req:
@@ -73,6 +75,13 @@ def validate(pack, topics, plan):
             fail(f'pack.json: topic {t["n"]} has no name')
     seen = set()
     for n, tp in topics.items():
+        src = tp.get('source')
+        if src is not None:
+            if not isinstance(src, list) or not all(isinstance(x, dict) and str(x.get('text', '')).strip() and x.get('ref') for x in src):
+                fail(f'topic {n}: "source" must be a list of {{"ref": "where in the course", "text": "the passage"}} (see SCHEMA.md › Course passages)')
+            size = sum(len(str(x['text'])) for x in src)
+            if size > SOURCE_MAX:
+                fail(f'topic {n}: the course passages ("source") have {size} characters; keep the most useful ones, at most {SOURCE_MAX}')
         for where, blocks in (('resumo', tp.get('resumo', [])), ('lesson', tp.get('lesson', []))):
             for b in blocks:
                 if b.get('kind', 'p') not in BLOCK_KINDS:
@@ -721,6 +730,8 @@ def build(pack_dir, out_dir, pages=None):
     store = pack.get('storage') or {}
     store = {'prefix': store.get('prefix', pack['slug'] + '-'), 'docs': store.get('docs', {}), 'ls': store.get('ls', {})}
     results = {}
+    # course passages per topic (from the user's own sources): read by the tutor and the grader
+    course = {str(n): topics[n]['source'] for n in topics if topics[n].get('source')}
     for page in pages:
         cx = Ctx(pack, page, S)
         head, title = header(pack, page, S, mp['kind'] if mp else 'causal')
@@ -759,6 +770,7 @@ def build(pack_dir, out_dir, pages=None):
                f'{head}{body}{drawers(pack, page, S)}'
                f'<script type="application/json" id="pack-config">{js(config)}</script>'
                f'<script type="application/json" id="pack-src">{js(src)}</script>'
+               + (f'<script type="application/json" id="pack-course">{js(course)}</script>' if course and page in ('silabo', 'resumo', 'revisao', 'testes') else '')
                + ''.join(f'<script src="{s}" defer></script>' for s in scripts)
                + f'<script>window.addEventListener("DOMContentLoaded",function(){{const PACK={js(packjs)};{plan_js}\n'
                + f'{core_js}\n{page_js}\n}});</script></body></html>')
