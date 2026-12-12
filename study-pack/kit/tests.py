@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """study-pack kit — make the skeleton of tests.json (the Testes page), consistent with the plan.
 
-    python3 tests.py PACK_DIR
+    python3 tests.py PACK_DIR                      # skeleton
+    python3 tests.py PACK_DIR pack/tests-*.json    # + merge questions written in parallel ({"<test id>": [questions]} per file)
 
 Writes tests.json with every test, its topics and how many questions it needs ("need"), and keeps
 the questions already written for a test with the same id (safe to re-run after changing the plan).
@@ -17,7 +18,8 @@ Without a plan: no daily tests, only topic tests and mocks.
 """
 import json, sys, pathlib
 
-def main(d):
+def main(d, parts=()):
+    """parts: files written by parallel subagents, each {"<test id>": [questions…]}; merged into tests.json."""
     d = pathlib.Path(d)
     pack = json.load(open(d / 'pack.json', encoding='utf-8'))
     L = pack['lang']
@@ -47,6 +49,9 @@ def main(d):
     for i in (1, 2):
         need = max(10, min(25, 2 * len(ns)))
         tests.append({'id': f'm{i}', 'kind': 'mock', 'title': f'{W[2]} {i}', 'topics': ns, 'need': need, 'minutes': max(30, need * 4)})
+    for f in parts:
+        for tid, qs in json.load(open(f, encoding='utf-8')).items():
+            old[tid] = qs
     for t in tests:
         t['questions'] = old.get(t['id'], [])
     json.dump({'tests': tests}, open(d / 'tests.json', 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
@@ -56,4 +61,4 @@ def main(d):
         print(f'TO WRITE {i}: {n} question(s)')
 
 if __name__ == '__main__':
-    main(sys.argv[1])
+    main(sys.argv[1], sys.argv[2:])

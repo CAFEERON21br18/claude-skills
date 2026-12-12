@@ -41,7 +41,10 @@ def validate_parts(pack, topics, words, validate_exercise, validate_solution, fa
     if not M:
         return
     for t in pack['topics']:
-        n = t['n']; tp = topics[n]; P = tp.get('parts') or {}
+        n = t['n']
+        if n not in topics:   # build.py --lint checks one topic at a time
+            continue
+        tp = topics[n]; P = tp.get('parts') or {}
         for m in M['learning']:
             if m == 'interleaving' and n == 1:
                 continue

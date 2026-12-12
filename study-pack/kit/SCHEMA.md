@@ -27,7 +27,8 @@
  "plan": {"start": "2026-10-24", "hours": "auto", "busy": {"2026-10-27": {"hours": 1, "note": "Exame de IEI às 10:30"}}, "weights": {"3": 1.5}, "hours_note": "2h nos dias úteis, 3h ao fim-de-semana"},
  "methods": {"learning": ["active_recall", "worked_examples", "feynman"], "time": "pomodoro", "hansei": true},   // optional: see › Method parts
  "topics": [{"n": 1, "name": "Reais, módulos e indução", "meta": "Aula 1"}],
- "sources": ["Notion › Ruben › IST › CDI: Aulas 1–11"]
+ "sources": ["Notion › Ruben › IST › CDI: Aulas 1–11"],   // every source used: an update re-fetches them to find what changed
+ "kit": "5"                           // kit/VERSION the pack was made with
 }
 ```
 
@@ -102,6 +103,8 @@ Exercises inside parts are ordinary EXERCISEs (same gate, ids unique across the 
 Pads (the "write what you remember", Feynman, SQ3R and Hansei boxes) and Feynman ticks are saved in the browser under `<slug>-m-…`. `example-methods/` is a pack with every part on (`python3 example-methods/make.py` rebuilds it).
 
 ## Quality gate (build.py refuses the pack otherwise)
+
+Check it without building: `python3 build.py PACK_DIR --lint` (all topics) or `--lint 4-6` (your topics). It lists one problem per topic, every topic at once; fix them all, re-run until **LINT OK**.
 
 | What | Minimum |
 |---|---|
