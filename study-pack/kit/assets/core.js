@@ -341,7 +341,7 @@ const Notes=(function(){
 /* ===== tutor chat ===== */
 const Tutor=(function(){
   const U=T.tutor;
-  let sample=null, conv=[], ctx=null, busy=null, sinceSave=0, offered=false;
+  let sample=null, imgOk=false, conv=[], ctx=null, busy=null, sinceSave=0, offered=false;
   const CONF=new RegExp(U.conf,'i'); const NOTEREQ=new RegExp(U.noteReq,'i');
   const SKIP='.notebox,.nbtn,.nicon,button,textarea,input,label,.key[hidden],.verdict,.fb[hidden],.photo,.err,.xact,.gate,.sol:not([open])>*:not(summary)';
   const topicKey=n=>({resumo:'r',revisao:'ch',silabo:'t'}[PACK.page])+n;
@@ -356,13 +356,33 @@ const Tutor=(function(){
   function ctxFrom(host,kind){
     if(!host) return null;
     const body=host.querySelector('.q,.xstmt')||host;
-    return {kind:kind||(host.classList.contains('ex')?'ex':host.classList.contains('xmp')?'example':'blk'),key:host.dataset.note,topic:+host.dataset.topic||CUR_TOPIC||1,label:host.dataset.label,text:readable(body,SKIP).slice(0,3000),
+    return {host,kind:kind||(host.classList.contains('ex')?'ex':host.classList.contains('xmp')?'example':'blk'),key:host.dataset.note,topic:+host.dataset.topic||CUR_TOPIC||1,label:host.dataset.label,text:readable(body,SKIP).slice(0,3000),
       attempted:!!(host.classList.contains('is-ok')||host.classList.contains('is-miss')||((host.querySelector('textarea[id^="ta-"]')||{}).value||'').trim())};
   }
+  /* kit 6: what the student has done on the block, read again at every question (options, choice, typed working,
+     attached files, the correction already given, the reference once tried), so "why is this wrong?" has its object */
+  function work(c){
+    const h=c&&c.host; if(!h||!h.isConnected) return '';
+    const W=U.work, out=[], own=el=>el.closest('[data-note]')===h;
+    const opts=$$('.opt',h).filter(own);
+    if(opts.length){
+      const lab=o=>{const L=$('.L',o); return (L?L.textContent+') ':'')+readable($('.ot',o)||o).trim();};
+      out.push(W.opts+'\n'+opts.map(lab).join('\n'));
+      const pick=opts.find(o=>o.classList.contains('wrong')||o.classList.contains('sel'))||(h.dataset.done?opts.find(o=>o.classList.contains('right')):null);
+      if(pick) out.push(W.pick+' '+lab(pick)); const ok=opts.find(o=>o.classList.contains('right')); if(ok) out.push(W.right+' '+lab(ok));
+    }
+    const ta=$$('textarea[id^="ta-"]',h).find(own); if(ta&&ta.value.trim()) out.push(W.ans+'\n"""'+ta.value.trim().slice(0,3000)+'"""');
+    const box=ta&&ta.closest('.freebox'); const fs=box&&box._files||[]; if(fs.length) out.push(W.files+' '+fs.map(f=>f.name).join(', '));
+    const v=$$('.verdict',h).find(own); if(v&&!v.hidden&&v.textContent.trim()) out.push(W.grade+'\n"""'+readable(v,'.vwhen').trim().slice(0,2500)+'"""');
+    const k=$$('.key',h).find(own); if(k&&(!k.hidden||c.attempted||h.dataset.done)) out.push(W.key+'\n"""'+readable(k,'button,.self').trim().slice(0,2500)+'"""');
+    return out.length?'\n\n'+W.head+'\n'+out.join('\n\n'):'';
+  }
+  function fresh(c){ if(!c||!c.host||!c.host.isConnected) return c; const f=ctxFrom(c.host,c.kind); return {...c,text:f.text,attempted:f.attempted}; }
   function instr(){
-    const n=topicOf();
+    const n=topicOf(); if(ctx) ctx=fresh(ctx);
     let s=tf(U.sys,{course:PACK.course,title:PACK.title,langName:T.langName,topics:Object.entries(PACK.topics).map(([k,v])=>k+' '+v).join('; '),n,name:PACK.topics[n],text:topicText(n)});
-    if(ctx&&ctx.text){ s+=tf(U.ctx,{label:ctx.label,text:ctx.text}); if(ctx.kind==='ex'&&!ctx.attempted) s+=U.noSpoil; }
+    s+='\n\n'+U.understand;
+    if(ctx&&ctx.text){ s+=tf(U.ctx,{label:ctx.label,text:ctx.text})+work(ctx); if(ctx.kind==='ex'&&!ctx.attempted) s+=U.noSpoil; }
     const last=[...conv].reverse().find(m=>m.role==='user'); if(last&&NOTEREQ.test(last.content)) s+=U.noteSys;
     return s;
   }
@@ -399,13 +419,16 @@ const Tutor=(function(){
     conv.push({role:'user',content:text}); typeset(bubble('user',text));
     const out=bubble('assistant',T.thinking); const job={ctl:new AbortController(),out,streamed:''}; busy=job;
     const timer=setTimeout(()=>job.ctl.abort(),120000);
-    const opts={signal:job.ctl.signal,cache:false,onText:({text})=>{ if(busy!==job) return; job.streamed=text; out.innerHTML=md(text); $('#msgs').scrollTop=1e9; }};
+    const opts={signal:job.ctl.signal,cache:false,modelTier:'complex',onText:({text})=>{ if(busy!==job) return; job.streamed=text; out.innerHTML=md(text); $('#msgs').scrollTop=1e9; }};
     const msgs=buildMsgs();
+    /* the photos / PDFs attached to the exercise are sent too, so the tutor sees the working it is asked about */
+    const fb=ctx&&ctx.host&&ctx.host.isConnected&&$$('.freebox',ctx.host).find(b=>(b._files||[]).length);
+    if(fb&&imgOk){ try{ const at=await Attach.collect(fb); if(at.images.length) opts.images=at.images.slice(0,6); }catch(e){} }
     try{
       let r;
       try{ r=await sample(msgs,opts); }
       catch(e1){ if(busy!==job||(e1&&['rate_limited','not_granted','cancelled','sampling_disabled'].includes(e1.code))) throw e1;
-        r=await sample(msgs.map(m=>(m.role==='user'?U.student+': ':U.tutorW+': ')+m.content).join('\n\n')+'\n\n'+U.tutorW+':',opts); }
+        delete opts.images; r=await sample(msgs.map(m=>(m.role==='user'?U.student+': ':U.tutorW+': ')+m.content).join('\n\n')+'\n\n'+U.tutorW+':',opts); }
       if(busy!==job) return;
       const t=(r&&r.text)||job.streamed||'';
       conv.push({role:'assistant',content:t}); out.innerHTML=md(t); out.appendChild(saveBtn(conv.length-1)); typeset(out);
@@ -459,7 +482,7 @@ const Tutor=(function(){
     $('#chatIn').addEventListener('keydown',e=>{ if(e.key==='Enter'&&!e.shiftKey){e.preventDefault(); $('#chatForm').requestSubmit();} });
     document.addEventListener('keydown',e=>{ if(e.key==='Escape'&&!$('#chat').hidden) close(); });
     if(!window.claude||!claude.use){ const o=$('#chatOff'); if(o) o.hidden=false; return; }
-    try{ sample=await claude.use('sample'); }catch(e){ sample=null; }
+    try{ sample=await claude.use('sample'); if(sample) sample.limits().then(l=>{imgOk=!!(l&&l.images)}).catch(()=>{}); }catch(e){ sample=null; }
     if(!sample){ const o=$('#chatOff'); if(o) o.hidden=false; return; }
     $('#chatFab').hidden=false; $$('[data-ask]').forEach(b=>b.hidden=false);
   }
@@ -856,7 +879,8 @@ const Attach=(function(){
 const Grade=(function(){
   const CUT=2400;
   function prompt(ex,typed,hasImg,prev){
-    let p=tf(T.gradePrompt,{course:PACK.course,langName:T.langName,q:readable($('.q',ex)),key:readable($('.key',ex),'button,.self'),img:hasImg?T.imgNote:'',ans:typed||T.seeImage});
+    const os=$$('.opt',ex).map(o=>{const L=$('.L',o); return (L?L.textContent+') ':'')+readable($('.ot',o)||o).trim();});
+    let p=tf(T.gradePrompt,{course:PACK.course,langName:T.langName,q:readable($('.q',ex))+(os.length?'\n'+os.join('\n'):''),key:readable($('.key',ex),'button,.self'),img:hasImg?T.imgNote:'',ans:typed||T.seeImage});
     if(prev&&prev.txt) p+='\n\n'+tf(T.gradePrev,{prev:prev.txt.slice(0,CUT),pv:T.verdict[prev.v||'none'],pans:(prev.ans||T.photoWord).slice(0,800)});
     return p;
   }
