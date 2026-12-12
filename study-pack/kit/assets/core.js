@@ -187,13 +187,39 @@ const Focus=(function(){
 const NOTE_ICON='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3h10l4 4v14H5z"/><path d="M15 3v4h4"/><path d="M8.5 12h7M8.5 16h5"/></svg>';
 const Notes=(function(){
   const N=T.notesUI; const DOC='notes-'+PACK.page;
-  let data={items:{}}, remote=false;
+  /* kit 6: one account document per note (…/notes-<page>/n/<id>) instead of one document for all of them:
+     a note is written on its own the moment it is saved, so a big tutor note can't push the whole list over the
+     document cap, and a note saved before the account answered is never overwritten by the load.
+     The browser keeps a copy; a note not yet in the account is marked u:1 and sent again at the next visit. */
+  let data={items:{}}, gone=[], remote=false, col=null;
+  const fresh=new Set();
+  /* the browser copy is read at once, so a note saved before the account answers never replaces it */
+  try{ const l=JSON.parse(lsGet(Store.lsName(DOC))||'null'); if(l&&l.items){ data={items:l.items}; gone=l.gone||[]; } }catch(e){}
   const hosts=()=>$$('[data-note]');
   function list(key){return data.items[key]||[]}
-  function persist(){Store.save(DOC,data); refreshIcons(); renderPanel();}
-  function add(key,note){(data.items[key]=data.items[key]||[]).push({id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),date:Date.now(),kind:'mine',...note}); persist(); if($(`.notebox[data-for="${CSS.escape(key)}"]`)) renderBox(key);}
-  function update(key,id,text){const n=list(key).find(x=>x.id===id); if(n){n.text=text;n.date=Date.now()} persist();}
-  function del(key,id){data.items[key]=list(key).filter(x=>x.id!==id); if(!data.items[key].length) delete data.items[key]; persist();}
+  function saveLocal(){ lsSet(Store.lsName(DOC),JSON.stringify({items:data.items,gone})); }
+  function persist(){ saveLocal(); refreshIcons(); renderPanel(); }
+  async function colRef(){ if(col!==null) return col; const s=await Store.init(); col=s?{db:s.db,path:Store.docPath(s.uid,DOC)+'/n',legacy:Store.docPath(s.uid,DOC)}:false; return col; }
+  const clean=(key,n)=>{ const o={key}; for(const k of ['id','date','kind','topic','label','text','unclear']) if(n[k]!==undefined&&n[k]!==null) o[k]=n[k]; return o; };
+  async function push(key,n,tries=3){
+    const c=await colRef(); if(!c) return;
+    for(let i=0;i<tries;i++){
+      try{ await c.db.doc(c.path+'/'+n.id).set(clean(key,n)); delete n.u; saveLocal(); return true; }
+      catch(e){ if(e&&e.code==='not_granted') break; await new Promise(r=>setTimeout(r,800*(i+1))); }
+    }
+    n.u=1; saveLocal(); return false;
+  }
+  async function drop(id){
+    const c=await colRef(); if(!c) return;
+    try{ await c.db.doc(c.path+'/'+id).delete(); gone=gone.filter(x=>x!==id); saveLocal(); }catch(e){}
+  }
+  function add(key,note){
+    const n={id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),date:Date.now(),kind:'mine',...note,u:1};
+    (data.items[key]=data.items[key]||[]).push(n); fresh.add(n.id); persist(); push(key,n);
+    if($(`.notebox[data-for="${CSS.escape(key)}"]`)) renderBox(key);
+  }
+  function update(key,id,text){const n=list(key).find(x=>x.id===id); if(n){n.text=text;n.date=Date.now();n.u=1;fresh.add(n.id);} persist(); if(n) push(key,n);}
+  function del(key,id){data.items[key]=list(key).filter(x=>x.id!==id); if(!data.items[key].length) delete data.items[key]; fresh.delete(id); if(!gone.includes(id)) gone.push(id); persist(); drop(id);}
   function meta(el){return {topic:+(el.dataset.topic||0),label:el.dataset.label||''}}
   function refreshIcons(){
     hosts().forEach(h=>{
@@ -285,10 +311,29 @@ const Notes=(function(){
   });
   document.addEventListener('keydown',e=>{ if(e.key==='Escape'&&$('#notesDrawer')&&!$('#notesDrawer').hidden) closePanel(); });
   async function init(){
-    if(!hosts().length) return; attach();
-    const r=await Store.load(DOC); remote=r.remote; if(r.data&&r.data.items) data=r.data;
-    refreshIcons(); renderPanel();
-    const w=$('#notesWhere'); if(w) w.textContent=remote?N.whereAccount:N.whereLocal;
+    if(!hosts().length) return;
+    attach(); renderPanel();
+    const w=$('#notesWhere'); if(w) w.textContent=N.whereLocal;
+    const c=await colRef(); if(!c) return;
+    try{
+      const items={}, put=(k,n)=>{ if(gone.includes(n.id)) return; const l=items[k]=items[k]||[]; const i=l.findIndex(x=>x.id===n.id); if(i<0) l.push(n); else if((n.date||0)>(l[i].date||0)) l[i]=n; };
+      const snap=await c.db.collection(c.path).get();
+      snap.docs.forEach(d=>{ const v={...d.data()}; const k=v.key; delete v.key; if(k&&v.id) put(k,v); });
+      /* notes saved by kits ≤ 5 (one document for all the notes of the page): moved into the new documents once */
+      const lg=await c.db.doc(c.legacy).get().catch(()=>null); let ok=true;
+      /* first visit with this kit: everything this browser has goes up (it may hold notes the old single document lost) */
+      const first=!snap.docs.length&&!(lg&&lg.exists&&(lg.data()||{}).moved);
+      if(lg&&lg.exists){ const old=(lg.data()||{}).items||{};
+        for(const [k,ns] of Object.entries(old)) for(const n of ns){ if(gone.includes(n.id)||(items[k]||[]).some(x=>x.id===n.id)) continue; const nn={...n}; put(k,nn); if(!(await push(k,nn,2))) ok=false; }
+        if(ok&&Object.keys(old).length) await c.db.doc(c.legacy).set({items:{},moved:Date.now()}).catch(()=>{});
+      }
+      /* keep what this browser has that the account doesn't have yet: unsent notes and the ones saved during the load */
+      for(const [k,ns] of Object.entries(data.items)) for(const n of ns) if(n.u||first||fresh.has(n.id)){ if(first) n.u=1; put(k,n); }
+      data.items=items; remote=true; persist();
+      for(const [k,ns] of Object.entries(items)) for(const n of ns) if(n.u&&!fresh.has(n.id)) push(k,n);
+      gone.forEach(drop);
+      if(w) w.textContent=N.whereAccount;
+    }catch(e){ /* the account did not answer: the browser copy stays, it is sent next time */ }
   }
   return {init,add,list,attach,refreshIcons,renderTops,all:()=>data.items};
 })();
