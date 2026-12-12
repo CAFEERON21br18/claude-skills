@@ -73,6 +73,58 @@ JS_CHECK = r"""(page)=>{
   return out;
 }"""
 
+# kit 6: a fake account (20 KB cap per document, slow first answer) to check that notes are not lost
+FAKE_DB = r"""
+(()=>{
+const KEY='__fakedb', CAP=20000;
+const all=()=>JSON.parse(localStorage.getItem(KEY)||'{}'), wr=o=>localStorage.setItem(KEY,JSON.stringify(o));
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+const db={
+  doc:(p)=>({
+    get:async()=>{await wait(50); const o=all(); return {exists:p in o, data:()=>o[p]}},
+    set:async(v)=>{await wait(50); const s=JSON.stringify(v); if(s.length>CAP){const e=new Error('too big'); e.code='too_large'; throw e;} const o=all(); o[p]=v; wr(o);},
+    delete:async()=>{await wait(50); const o=all(); delete o[p]; wr(o);}
+  }),
+  collection:(p)=>({get:async()=>{await wait(50); const o=all(); const pre=p+'/';
+    return {docs:Object.keys(o).filter(k=>k.startsWith(pre)&&!k.slice(pre.length).includes('/')).map(k=>({id:k.slice(pre.length),data:()=>o[k]}))}}})
+};
+window.claude={use:async(n)=>{ if(n==='db'){ await wait(+(localStorage.getItem('__slow')||0)); return db; } if(n==='user') return {id:async()=>'u1'}; return null; }};
+})();
+"""
+
+
+async def notes_sync(b, out_dir, pages, fails):
+    """a long (tutor-like) note and a note saved while the account is still answering both survive a reload,
+    and come back from the account alone."""
+    page = next((p for p in ('revisao', 'resumo', 'silabo') if p in pages), None)
+    if not page:
+        return
+    tag = f'{page} notes'
+    ctx = await b.new_context(); pg = await ctx.new_page(); await pg.add_init_script(FAKE_DB)
+    async def count(key):
+        return await pg.evaluate("(k)=>{const b=document.querySelector(`.nbtn[data-k=\"${CSS.escape(k)}\"] .ndot`); return b?+b.textContent:0}", key)
+    async def add(key, text):
+        await pg.evaluate("""([k,t])=>{const b=document.querySelector(`.nbtn[data-k="${CSS.escape(k)}"]`); if(b.getAttribute('aria-expanded')!=='true') b.click();
+          const box=document.querySelector(`.notebox[data-for="${CSS.escape(k)}"]`); const nn=box.querySelector('[data-nnew]'); if(nn&&!box.querySelector('.neditor:not([hidden])')) nn.click();
+          box.querySelector('.neditor textarea').value=t; box.querySelector('[data-nsave]').click();}""", [key, text])
+    try:
+        await pg.goto((out_dir / f'{page}.html').resolve().as_uri(), wait_until='load')
+        await pg.evaluate("()=>{localStorage.clear(); localStorage.setItem('__slow','0')}"); await pg.reload(); await pg.wait_for_timeout(600)
+        key = await pg.evaluate("()=>document.querySelector('[data-note]').dataset.note")
+        await add(key, 'small note'); await pg.wait_for_timeout(900)
+        await add(key, 'long note ' + 'y' * 15000); await pg.wait_for_timeout(900)
+        await pg.evaluate("()=>localStorage.setItem('__slow','1500')"); await pg.reload(); await pg.wait_for_timeout(150)
+        await add(key, 'saved during load'); await pg.wait_for_timeout(3000)
+        ls = await pg.evaluate("()=>Object.keys(localStorage).find(k=>{try{const v=JSON.parse(localStorage[k]); return v&&v.items&&'gone' in v}catch(e){return false}})")
+        if ls: await pg.evaluate("(ls)=>localStorage.removeItem(ls)", ls)
+        await pg.reload(); await pg.wait_for_timeout(2500)
+        n = await count(key)
+        if n != 3: fails.append(f'{tag}: {n}/3 notes came back from the account (long note or note saved during the load lost)')
+    except Exception as e:
+        fails.append(f'{tag}: notes check failed ({str(e)[:120]})')
+    await ctx.close()
+
+
 async def run(out_dir, shots):
     out_dir = pathlib.Path(out_dir); fails = []
     pages = [p for p in ('silabo', 'resumo', 'revisao', 'testes', 'mapa', 'plano') if (out_dir / f'{p}.html').exists()]
@@ -138,6 +190,7 @@ async def run(out_dir, shots):
 
         # every page × width × scheme runs at the same time (PARALLEL at once): same checks, a few times faster than one by one
         await asyncio.gather(*(one(page, w, h, sch) for page in pages for w, h in ((400, 860), (1440, 900)) for sch in ('light', 'dark')))
+        await notes_sync(b, out_dir, pages, fails)
         await b.close()
     order = {p: i for i, p in enumerate(pages)}
     return sorted(fails, key=lambda f: order.get(f.split(' ', 1)[0], 99))
