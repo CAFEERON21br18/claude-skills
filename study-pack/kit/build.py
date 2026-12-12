@@ -15,6 +15,7 @@ import methods as MTH
 
 KIT = pathlib.Path(__file__).resolve().parent
 CACHE = KIT / '.cache'
+KIT_VERSION = (KIT / 'VERSION').read_text().strip()
 PAGES = ['silabo', 'resumo', 'revisao', 'testes', 'mapa', 'plano']
 
 def enabled(page, F):
@@ -743,7 +744,7 @@ def build(pack_dir, out_dir, pages=None):
             page_js += '\n' + (KIT / 'assets' / 'methods.js').read_text(encoding='utf-8')
         plan_js = f'const PLAN={js(plan)};' if page == 'plano' else ''
         config = {k: v for k, v in pack.items() if k != 'topics'}
-        config.update({'topics': pack['topics'], 'page': page, 'built': datetime.date.today().isoformat(), 'kit': 'study-pack kit 4'})
+        config.update({'topics': pack['topics'], 'page': page, 'built': datetime.date.today().isoformat(), 'kit': f'study-pack kit {KIT_VERSION}'})
         doc = (f'<!doctype html><html lang="{pack["lang"]}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
                f'<meta name="claude:viewport-fit-sides" content="cover"><title>{a(title)}</title>'
                f'<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>{link}{faces}'
@@ -761,10 +762,72 @@ def build(pack_dir, out_dir, pages=None):
         results[page] = (p, len(doc.encode()))
     return results
 
+WAIT = {'pt': 'A preparar o pacote de estudo… volta daqui a pouco.', 'fr': "Pack d'étude en préparation… reviens dans un moment.", 'en': 'Study pack being prepared… come back in a moment.'}
+
+def placeholders(d, out_dir, kind=None):
+    """Tiny pages to publish BEFORE the real build, only to get each page's URL. Put the URLs in pack.json › urls,
+    then the real pages are built once, checked once and published once to those URLs (no second build/publish round)."""
+    pack = json.load(open(pathlib.Path(d) / 'pack.json', encoding='utf-8'))
+    S = json.load(open(KIT / 'i18n.json', encoding='utf-8'))[pack['lang']]
+    out = pathlib.Path(out_dir); out.mkdir(parents=True, exist_ok=True); res = {}
+    for page in [p for p in PAGES if enabled(p, pack['features'])]:
+        name = S['pageLong'][page] if page != 'mapa' else S['mapa']['kinds'][kind or 'causal']['title']
+        title = html.escape(f'{name} — {pack["course"]}')
+        f = out / f'{page}.html'
+        f.write_text(f'<!DOCTYPE html><html lang="{pack["lang"]}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{title}</title></head>'
+                     f'<body style="font-family:system-ui,sans-serif;max-width:40rem;margin:4rem auto;padding:0 1rem"><h1 style="font-size:1.4rem">{title}</h1><p>{html.escape(WAIT[pack["lang"]])}</p></body></html>', encoding='utf-8')
+        res[page] = f
+    return res
+
+def lint(d, only=None):
+    """Quality gate per topic, without building: one problem per topic at once, so every topic can be fixed in one pass.
+    A writer subagent runs it on its own topics before handing them back (only = [4, 5, 6])."""
+    d = pathlib.Path(d)
+    pack = json.load(open(d / 'pack.json', encoding='utf-8'))
+    probs = []
+    for t in pack.get('topics', []):
+        n = t['n']
+        if only and n not in only:
+            continue
+        f = d / 'topics' / f'{n}.json'
+        if not f.exists():
+            probs.append(f'topic {n}: topics/{n}.json not written yet'); continue
+        try:
+            validate(pack, {n: json.load(open(f, encoding='utf-8'))}, {} if pack['features'].get('plan') else None)
+        except BuildError as e:
+            probs.append(str(e))
+        except Exception as e:
+            probs.append(f'topic {n}: {type(e).__name__}: {e}')
+    return probs
+
+def topic_list(spec):
+    out = []
+    for part in (spec or '').split(','):
+        if '-' in part:
+            a, b = part.split('-'); out += range(int(a), int(b) + 1)
+        elif part.strip():
+            out.append(int(part))
+    return out or None
+
 if __name__ == '__main__':
     ap = argparse.ArgumentParser()
     ap.add_argument('pack'); ap.add_argument('--out', default=None); ap.add_argument('--pages', default=None)
+    ap.add_argument('--lint', nargs='?', const='', default=None, help='quality gate only, per topic (e.g. --lint 4-6)')
+    ap.add_argument('--placeholders', action='store_true', help='write tiny pages to publish first, to get the URLs')
     args = ap.parse_args()
+    if args.placeholders:
+        mk = None
+        mp = pathlib.Path(args.pack) / 'map.json'
+        if mp.exists():
+            mk = json.load(open(mp, encoding='utf-8')).get('kind')
+        for k, f in placeholders(args.pack, args.out or os.path.join(args.pack, 'placeholders'), mk).items():
+            print(f'{k:8s} {f}')
+        sys.exit(0)
+    if args.lint is not None:
+        probs = lint(args.pack, topic_list(args.lint))
+        for m in probs:
+            print('LINT:', m)
+        print('LINT OK' if not probs else f'{len(probs)} topic(s) to fix'); sys.exit(1 if probs else 0)
     try:
         r = build(args.pack, args.out or os.path.join(args.pack, 'out'), args.pages.split(',') if args.pages else None)
     except BuildError as e:
