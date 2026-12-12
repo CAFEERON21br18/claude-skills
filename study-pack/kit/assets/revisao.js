@@ -1,25 +1,25 @@
 /* study-pack kit — Revisão page: exercises, grading by Claude, history, "missed only". */
 const TOTAL=$$('.ex').length;
-let state={status:{},attempts:[]};
+let state={status:{},attempts:[],saved:{}};
 let dbRef=null, saveTimer=null;
 const DOCNAME='revisao';
 function saveSoon(){
   lsSet(Store.lsName(DOCNAME),JSON.stringify(state)); clearTimeout(saveTimer);
-  if(dbRef) saveTimer=setTimeout(async()=>{try{await dbRef.set({status:state.status,attempts:state.attempts.slice(-400)}); $('#saved').textContent=T.savedAccount}catch(e){$('#saved').textContent=T.savedLocal}},900);
+  if(dbRef) saveTimer=setTimeout(async()=>{try{await dbRef.set({status:state.status,attempts:state.attempts.slice(-400),saved:state.saved}); $('#saved').textContent=T.savedAccount}catch(e){$('#saved').textContent=T.savedLocal}},900);
 }
 async function initStore(){
-  try{const raw=lsGet(Store.lsName(DOCNAME)); if(raw){const s=JSON.parse(raw); if(s&&s.status) state=s;}}catch(e){}
+  try{const raw=lsGet(Store.lsName(DOCNAME)); if(raw){const s=JSON.parse(raw); if(s&&s.status) state={saved:{},...s};}}catch(e){}
   applyAll();
   const s=await Store.init();
   if(!s){$('#saved').textContent=T.savedLocal; return;}
   try{
     dbRef=s.db.doc(Store.docPath(s.uid,DOCNAME)); const snap=await dbRef.get();
-    if(snap.exists){const d=snap.data(); state={status:{...(d.status||{}),...state.status},attempts:mergeAtt(d.attempts||[],state.attempts)};}
+    if(snap.exists){const d=snap.data(); state={status:{...(d.status||{}),...state.status},attempts:mergeAtt(d.attempts||[],state.attempts),saved:{...(d.saved||{}),...state.saved}};}
     applyAll(); $('#saved').textContent=T.savedAccount; if(Object.keys(state.status).length) saveSoon();
   }catch(e){$('#saved').textContent=T.savedLocal;}
 }
 function mergeAtt(a,b){const seen=new Set(),out=[];for(const x of [...a,...b]){const k=x.id+x.t;if(!seen.has(k)){seen.add(k);out.push(x)}}return out.sort((p,q)=>p.t-q.t)}
-function applyAll(){ $$('.ex').forEach(ex=>markCard(ex,state.status[ex.dataset.id])); progress(); }
+function applyAll(){ $$(".ex").forEach(ex=>markCard(ex,state.status[ex.dataset.id])); restore(); progress(); }
 function markCard(ex,s){
   ex.classList.toggle('is-ok',s==='ok'); ex.classList.toggle('is-miss',s==='miss');
   const b=$('.badge',ex); if(s){b.hidden=false;b.className='badge '+s;b.textContent=s==='ok'?T.badgeOk:T.badgeMiss;} else b.hidden=true;
@@ -52,49 +52,60 @@ function resetCard(ex){
   const k=$('.key',ex); if(k) k.hidden=true; const v=$('.verdict',ex); if(v) v.hidden=true;
   const ta=$('textarea[id^="ta-"]',ex); if(ta) ta.value=''; const er=$('.err',ex); if(er) er.hidden=true;
   const r=$('.redo',ex); if(r) r.hidden=true;
+  const box=$('.freebox',ex); if(box) Attach.clear(box);
+  if(state.saved[ex.dataset.id]){ delete state.saved[ex.dataset.id]; saveSoon(); }
   ex.scrollIntoView({behavior:'smooth',block:'start'});
+}
+/* what the student answered (choice, text, last correction) stays until "Redo" */
+function keep(id,patch){ state.saved[id]={...(state.saved[id]||{}),...patch}; saveSoon(); }
+function restore(){
+  $$('.ex').forEach(ex=>{
+    const s=state.saved[ex.dataset.id]; if(!s) return;
+    if(s.c!==undefined&&!ex.dataset.done) choose(ex,s.c,false);
+    const box=$('.freebox',ex); if(!box) return;
+    const ta=$('textarea',box); if(ta&&s.ta&&!ta.value) ta.value=s.ta;
+    if(s.txt!==undefined){ Grade.show($('.verdict',box),s.v,s.txt,s.t); const r=$('.redo',ex); if(r) r.hidden=false; }
+  });
 }
 /* paper-first gate: options stay hidden until "I've solved it" */
 $$('.gatebtn').forEach(b=>b.addEventListener('click',()=>{ const ex=b.closest('.ex'); b.closest('.gate').hidden=true; const o=$('.opts',ex); o.hidden=false; typeset(o); setTimeout(()=>fitMath(ex),30); Focus.update(); }));
 /* choice exercises (mcq / tf) */
-$$('.ex.mcq,.ex.tf').forEach(ex=>{
-  const correct=ex.dataset.correct;
-  $$('.opt',ex).forEach(btn=>btn.addEventListener('click',()=>{
-    if(ex.dataset.done) return; ex.dataset.done='1'; const i=btn.dataset.v;
-    $$('.opt',ex).forEach(o=>{o.disabled=true; if(o.dataset.v===correct) o.classList.add('right');});
-    if(i!==correct) btn.classList.add('wrong');
-    const fb=$('.fb',ex); fb.hidden=false; $$('.why',fb).forEach(w=>w.hidden=!(w.dataset.v===i||w.dataset.v===correct));
-    showKey(ex); typeset(fb); record(ex.dataset.id,i===correct,$('.L',btn).textContent);
-  }));
-});
+/* the chosen option stays until "Redo" (saved with the progress) */
+function choose(ex,i,live){
+  if(ex.dataset.done) return; ex.dataset.done='1'; const correct=ex.dataset.correct;
+  const g=$('.gate',ex); if(g&&!g.hidden){ g.hidden=true; const o=$('.opts',ex); if(o){ o.hidden=false; typeset(o); } }
+  $$('.opt',ex).forEach(o=>{o.disabled=true; if(o.dataset.v===correct) o.classList.add('right');});
+  const btn=$$('.opt',ex).find(o=>o.dataset.v===i); if(btn&&i!==correct) btn.classList.add('wrong');
+  const fb=$('.fb',ex); fb.hidden=false; $$('.why',fb).forEach(w=>w.hidden=!(w.dataset.v===i||w.dataset.v===correct));
+  showKey(ex); typeset(fb);
+  if(live){ keep(ex.dataset.id,{c:i}); record(ex.dataset.id,i===correct,btn?$('.L',btn).textContent:i); }
+}
+$$('.ex.mcq,.ex.tf').forEach(ex=>$$('.opt',ex).forEach(btn=>btn.addEventListener('click',()=>choose(ex,btn.dataset.v,true))));
 $$('.ex').forEach(ex=>{ const r=$('.redo',ex); r&&r.addEventListener('click',()=>resetCard(ex)); });
 /* free answer (also under calculation MCQs): corrected by Claude, else self-assessment */
 let sample=null, imgOk=false;
 $$('.freebox').forEach(box=>{
   const ex=box.closest('.ex'), id=ex.dataset.id, ta=$('textarea',box), err=$('.err',box), out=$('.verdict',box);
-  ta.addEventListener('input',()=>{err.hidden=true});
+  ta.addEventListener('input',()=>{err.hidden=true; keep(id,{ta:ta.value.slice(0,4000)});});
   const sk=$('.showkey',box); sk&&sk.addEventListener('click',()=>showKey(ex));
   $$('[data-self]',ex).forEach(b=>b.addEventListener('click',()=>record(id,b.dataset.self==='ok',ta.value.trim()?T.selfEval+': '+ta.value.trim():T.selfEval)));
   let ctl=null;
   $('.stop',box).addEventListener('click',()=>ctl&&ctl.abort());
   $('.grade',box).addEventListener('click',async()=>{
-    const files=$('input[type=file]',box)?.files; const hasImg=imgOk&&files&&files.length>0;
-    if(!ta.value.trim()&&!hasImg){err.textContent=T.writeFirst; err.hidden=false; return;}
-    const q=readable($('.q',ex)), key=readable($('.key',ex),'button,.self');
-    const prompt=tf(T.gradePrompt,{course:PACK.course,langName:T.langName,q,key,img:hasImg?T.imgNote:'',ans:ta.value.trim()||T.seeImage});
-    ctl=new AbortController(); out.hidden=false; out.className='verdict'; out.innerHTML=`<span class="vt">${T.thinking}</span>`;
-    $('.grade',box).disabled=true; $('.stop',box).hidden=false;
+    let att={images:[],text:'',needImages:false}; if((box._files||[]).length){ err.textContent=T.attachRead; err.hidden=false; try{ att=await Attach.collect(box); }catch(e){} err.hidden=true; }
+    if(att.needImages&&!imgOk){err.textContent=T.attachNo; err.hidden=false; return;}
+    const files=att.images; const hasImg=files.length>0; const typed=(ta.value.trim()+(att.text?'\n\n'+att.text:'')).trim();
+    if(!typed&&!hasImg){err.textContent=T.writeFirst; err.hidden=false; return;}
+    const prev=state.saved[id]&&state.saved[id].txt!==undefined?state.saved[id]:null;
+    ctl=new AbortController(); $('.grade',box).disabled=true; $('.stop',box).hidden=false;
     try{
-      const opts={signal:ctl.signal,cache:false,onText:({text})=>{out.innerHTML=md(text)}}; if(hasImg) opts.images=files;
-      const {text}=await sample(prompt,opts);
-      const first=(text.trim().split('\n')[0]||'').toUpperCase(); const W=T.gradeWords;
-      const v=first.includes(W.miss)?'miss':first.includes(W.part)?'part':first.includes(W.ok)?'ok':null;
-      const lab=T.verdict[v||'none']; const body=text.trim().split('\n').slice(v?1:0).join('\n').trim();
-      out.className='verdict '+(v==='ok'?'v-ok':v?'v-miss':''); out.innerHTML=`<span class="vt">${lab}</span>${md(body)}`; typeset(out);
-      if(v) record(id,v==='ok',ta.value.trim()||T.photoWord); $('.redo',ex).hidden=false;
+      const g=await Grade.run(sample,ex,box,{typed,images:files,prev,signal:ctl.signal});
+      keep(id,{ta:ta.value.slice(0,4000),v:g.v,txt:g.txt,ans:g.ans,t:g.t});
+      if(g.v) record(id,g.v==='ok',g.ans); $('.redo',ex).hidden=false;
     }catch(e){
-      const keep=e&&e.text?md(e.text):''; const msg=T.gradeErr[e&&e.code]||T.gradeErr.other;
-      out.innerHTML=keep+`<p class="err">${msg}</p>`;
+      const msg=T.gradeErr[e&&e.code]||T.gradeErr.other;
+      if(prev) Grade.show(out,prev.v,prev.txt,prev.t); else out.innerHTML='';
+      out.insertAdjacentHTML('beforeend',`<p class="err">${msg}</p>`);
       if(e&&(e.code==='not_granted'||e.code==='sampling_disabled')) $$('.grade').forEach(b=>b.hidden=true);
     }finally{ $('.grade',box).disabled=false; $('.stop',box).hidden=true; }
   });
@@ -103,7 +114,6 @@ async function initSample(){
   if(!window.claude||!claude.use) return;
   try{ sample=await claude.use('sample'); if(!sample) return; $$('.grade').forEach(b=>b.hidden=false);
     const lim=await sample.limits().catch(()=>null); imgOk=!!(lim&&lim.images);
-    if(imgOk) $$('.photo').forEach(p=>{p.hidden=false; const inp=$('input',p); if(lim.images.mediaTypes) inp.accept=lim.images.mediaTypes.join(',');});
   }catch(e){}
 }
 /* history */

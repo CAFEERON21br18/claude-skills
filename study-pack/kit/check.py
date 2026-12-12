@@ -20,12 +20,12 @@ KIT = pathlib.Path(__file__).resolve().parent
 CACHE = KIT / '.cache'
 PARALLEL = 6   # pages rendered at the same time
 EXPECT_TOOLS = {  # fixed order of the header tools (ids / classes), optional ones may be absent but never reordered
-    'silabo': ['count', 'focusBtn', 'notesBtn', 'themeBtn'],
-    'resumo': ['count', 'gcbtn', 'focusBtn', 'notesBtn', 'themeBtn'],
-    'revisao': ['count', 'gcbtn', 'focusBtn', 'reviewBtn', 'histBtn', 'notesBtn', 'themeBtn'],
-    'testes': ['count', 'todayBtn', 'themeBtn'],
-    'mapa': ['count', 'themeBtn'],
-    'plano': ['count', 'origBtn', 'todayBtn', 'hideDoneBtn', 'themeBtn'],
+    'silabo': ['count', 'focusBtn', 'notesBtn', 'themeBtn', 'barBtn'],
+    'resumo': ['count', 'gcbtn', 'focusBtn', 'notesBtn', 'themeBtn', 'barBtn'],
+    'revisao': ['count', 'gcbtn', 'focusBtn', 'reviewBtn', 'histBtn', 'notesBtn', 'themeBtn', 'barBtn'],
+    'testes': ['count', 'todayBtn', 'themeBtn', 'barBtn'],
+    'mapa': ['count', 'themeBtn', 'barBtn'],
+    'plano': ['count', 'origBtn', 'todayBtn', 'hideDoneBtn', 'themeBtn', 'barBtn'],
 }
 
 _NPM = {}
@@ -72,6 +72,58 @@ JS_CHECK = r"""(page)=>{
   out.blank=document.querySelectorAll('[target="_blank"]').length;
   return out;
 }"""
+
+# kit 6: a fake account (20 KB cap per document, slow first answer) to check that notes are not lost
+FAKE_DB = r"""
+(()=>{
+const KEY='__fakedb', CAP=20000;
+const all=()=>JSON.parse(localStorage.getItem(KEY)||'{}'), wr=o=>localStorage.setItem(KEY,JSON.stringify(o));
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+const db={
+  doc:(p)=>({
+    get:async()=>{await wait(50); const o=all(); return {exists:p in o, data:()=>o[p]}},
+    set:async(v)=>{await wait(50); const s=JSON.stringify(v); if(s.length>CAP){const e=new Error('too big'); e.code='too_large'; throw e;} const o=all(); o[p]=v; wr(o);},
+    delete:async()=>{await wait(50); const o=all(); delete o[p]; wr(o);}
+  }),
+  collection:(p)=>({get:async()=>{await wait(50); const o=all(); const pre=p+'/';
+    return {docs:Object.keys(o).filter(k=>k.startsWith(pre)&&!k.slice(pre.length).includes('/')).map(k=>({id:k.slice(pre.length),data:()=>o[k]}))}}})
+};
+window.claude={use:async(n)=>{ if(n==='db'){ await wait(+(localStorage.getItem('__slow')||0)); return db; } if(n==='user') return {id:async()=>'u1'}; return null; }};
+})();
+"""
+
+
+async def notes_sync(b, out_dir, pages, fails):
+    """a long (tutor-like) note and a note saved while the account is still answering both survive a reload,
+    and come back from the account alone."""
+    page = next((p for p in ('revisao', 'resumo', 'silabo') if p in pages), None)
+    if not page:
+        return
+    tag = f'{page} notes'
+    ctx = await b.new_context(); pg = await ctx.new_page(); await pg.add_init_script(FAKE_DB)
+    async def count(key):
+        return await pg.evaluate("(k)=>{const b=document.querySelector(`.nbtn[data-k=\"${CSS.escape(k)}\"] .ndot`); return b?+b.textContent:0}", key)
+    async def add(key, text):
+        await pg.evaluate("""([k,t])=>{const b=document.querySelector(`.nbtn[data-k="${CSS.escape(k)}"]`); if(b.getAttribute('aria-expanded')!=='true') b.click();
+          const box=document.querySelector(`.notebox[data-for="${CSS.escape(k)}"]`); const nn=box.querySelector('[data-nnew]'); if(nn&&!box.querySelector('.neditor:not([hidden])')) nn.click();
+          box.querySelector('.neditor textarea').value=t; box.querySelector('[data-nsave]').click();}""", [key, text])
+    try:
+        await pg.goto((out_dir / f'{page}.html').resolve().as_uri(), wait_until='load')
+        await pg.evaluate("()=>{localStorage.clear(); localStorage.setItem('__slow','0')}"); await pg.reload(); await pg.wait_for_timeout(600)
+        key = await pg.evaluate("()=>document.querySelector('[data-note]').dataset.note")
+        await add(key, 'small note'); await pg.wait_for_timeout(900)
+        await add(key, 'long note ' + 'y' * 15000); await pg.wait_for_timeout(900)
+        await pg.evaluate("()=>localStorage.setItem('__slow','1500')"); await pg.reload(); await pg.wait_for_timeout(150)
+        await add(key, 'saved during load'); await pg.wait_for_timeout(3000)
+        ls = await pg.evaluate("()=>Object.keys(localStorage).find(k=>{try{const v=JSON.parse(localStorage[k]); return v&&v.items&&'gone' in v}catch(e){return false}})")
+        if ls: await pg.evaluate("(ls)=>localStorage.removeItem(ls)", ls)
+        await pg.reload(); await pg.wait_for_timeout(2500)
+        n = await count(key)
+        if n != 3: fails.append(f'{tag}: {n}/3 notes came back from the account (long note or note saved during the load lost)')
+    except Exception as e:
+        fails.append(f'{tag}: notes check failed ({str(e)[:120]})')
+    await ctx.close()
+
 
 async def run(out_dir, shots):
     out_dir = pathlib.Path(out_dir); fails = []
@@ -127,6 +179,8 @@ async def run(out_dir, shots):
                         await pg.evaluate('()=>scrollTo(0,0)')
                         await pg.screenshot(path=str(sd / f'{page}-top.png'))
                     await interact(pg, page, fails, tag)
+                    await interact_ui(pg, page, fails, tag)
+                    await keep_answers(pg, page, fails, tag)
                 if width == 400 and scheme == 'dark' and shots:
                     sd = out_dir / 'shots'; sd.mkdir(exist_ok=True)
                     await pg.evaluate('()=>scrollTo(0,0)'); await pg.screenshot(path=str(sd / f'{page}-phone-dark.png'))
@@ -136,9 +190,108 @@ async def run(out_dir, shots):
 
         # every page × width × scheme runs at the same time (PARALLEL at once): same checks, a few times faster than one by one
         await asyncio.gather(*(one(page, w, h, sch) for page in pages for w, h in ((400, 860), (1440, 900)) for sch in ('light', 'dark')))
+        await notes_sync(b, out_dir, pages, fails)
         await b.close()
     order = {p: i for i, p in enumerate(pages)}
     return sorted(fails, key=lambda f: order.get(f.split(' ', 1)[0], 99))
+
+async def keep_answers(pg, page, fails, tag):
+    """kit 6: a chosen option, the free text and Claude's last correction stay after a reload, until "Redo"."""
+    if page not in ('revisao', 'testes'):
+        return
+    J = lambda s: pg.evaluate(s)
+    async def reload():
+        await pg.wait_for_timeout(250); await pg.reload(); await pg.wait_for_load_state('load'); await pg.wait_for_timeout(500)
+    try:
+        await J("()=>localStorage.clear()"); await reload()
+        if page == 'revisao':
+            mid = await J("""()=>{const ex=document.querySelector('.ex.mcq,.ex.tf'); if(!ex) return null; const g=ex.querySelector('.gatebtn'); if(g) g.click();
+                ex.querySelector('.opt').click(); return ex.id}""")
+            fid = await J("""()=>{const ex=document.querySelector('.ex .freebox textarea'); if(!ex) return null; ex.value='x = 2'; ex.dispatchEvent(new Event('input')); return ex.closest('.ex').id}""")
+            await reload()
+            if mid and not await J(f"()=>{{const ex=document.getElementById('{mid}'); return !!ex.dataset.done && !!ex.querySelector('.opt.right') && !ex.querySelector('.fb').hidden}}"):
+                fails.append(f'{tag}: the chosen option was not kept after a reload')
+            if fid:
+                if await J(f"()=>document.getElementById('{fid}').querySelector('textarea').value") != 'x = 2':
+                    fails.append(f'{tag}: the typed answer was not kept after a reload')
+                await J(f"""()=>{{const k=Object.keys(localStorage).find(k=>{{try{{const s=JSON.parse(localStorage[k]); return s&&s.saved}}catch(e){{return false}}}});
+                    const s=JSON.parse(localStorage[k]); s.saved['{fid}']={{...(s.saved['{fid}']||{{}}),v:'part',txt:'**KEEP-ME** step 2',ans:'x = 2',t:Date.now()}}; localStorage[k]=JSON.stringify(s)}}""")
+                await reload()
+                if not await J(f"()=>{{const v=document.getElementById('{fid}').querySelector('.verdict'); return !v.hidden && v.textContent.includes('KEEP-ME') && !!v.querySelector('.vwhen')}}"):
+                    fails.append(f'{tag}: the last correction was not shown again after a reload')
+                await J(f"()=>document.getElementById('{fid}').querySelector('.redo').click()"); await reload()
+                if await J(f"()=>{{const ex=document.getElementById('{fid}'); return !ex.querySelector('.verdict').hidden || ex.querySelector('textarea').value!==''}}"):
+                    fails.append(f'{tag}: "Redo" did not clear the kept answer and correction')
+            if mid:
+                await J(f"()=>document.getElementById('{mid}').querySelector('.redo').click()"); await reload()
+                if await J(f"()=>!!document.getElementById('{mid}').dataset.done"):
+                    fails.append(f'{tag}: "Redo" did not clear the kept option')
+        else:
+            tid = await J("""()=>{const c=[...document.querySelectorAll('.tst')].find(c=>c.querySelector('.ex.mcq .opt,.ex.tf .opt')); if(!c) return null;
+                c.querySelector('.tstart').click(); const ex=c.querySelector('.ex.mcq,.ex.tf'); const g=ex.querySelector('.gatebtn'); if(g) g.click();
+                ex.querySelector('.opt').click(); return c.dataset.test}""")
+            if not tid:
+                return
+            card = f"document.querySelector('.tst[data-test=\"{tid}\"]')"
+            await reload()
+            if not await J(f"()=>!!{card}.querySelector('.opt.sel')"):
+                fails.append(f'{tag}: the chosen option in a test was not kept after a reload')
+            await J(f"()=>{card}.querySelector('.tfinish').click()"); await reload()
+            if await J(f"()=>{card}.querySelector('.tredo').hidden || !{card}.querySelector('.opt.right')"):
+                fails.append(f'{tag}: a finished test was not shown corrected after a reload')
+            await J(f"()=>{card}.querySelector('.tredo').click()"); await reload()
+            if await J(f"()=>!!{card}.querySelector('.opt.sel,.opt.right')"):
+                fails.append(f'{tag}: "Redo" did not clear the kept test answers')
+        await J("()=>localStorage.clear()")
+    except Exception as e:
+        fails.append(f'{tag}: keeping answers check failed ({str(e)[:120]})')
+
+
+async def interact_ui(pg, page, fails, tag):
+    """kit 6: the top bar hides and comes back; the calculator and the tutor dock on the right (the page makes room),
+    stack, float when dragged out, swap when dropped on the other's half; every free answer has an attach button."""
+    try:
+        await pg.click('#barBtn'); await pg.wait_for_selector('#barShow:not([hidden])', timeout=2000)
+        if await pg.evaluate("()=>getComputedStyle(document.querySelector('.top')).display!=='none'"): fails.append(f'{tag}: the top bar did not hide')
+        await pg.click('#barShow'); await pg.wait_for_selector('#barShow', state='hidden', timeout=2000)
+        if page not in ('resumo', 'revisao'):
+            return
+        if page == 'revisao' and await pg.query_selector('.freebox'):
+            if not await pg.evaluate("()=>[...document.querySelectorAll('.freebox')].every(b=>b.querySelector('.attach')&&b.querySelector('.attach').offsetParent!==null||b.closest('[hidden],details:not([open])'))"):
+                fails.append(f'{tag}: a free answer has no visible "attach a photo or document" button')
+        gc, chat = await pg.query_selector('.gc'), await pg.query_selector('#chat')
+        if gc is None and await pg.query_selector('.gcbtn'):
+            await pg.click('.gcbtn'); await pg.wait_for_selector('.gc canvas', timeout=4000)
+        gc = await pg.query_selector('.gc')
+        if gc and await pg.evaluate("()=>!document.querySelector('.gc').hidden"):
+            if not await pg.evaluate("()=>document.documentElement.classList.contains('dock-on')&&document.querySelector('.gc').classList.contains('docked')"):
+                fails.append(f'{tag}: the calculator did not dock on the right'); return
+            pad = await pg.evaluate("()=>parseFloat(getComputedStyle(document.body).paddingRight)")
+            if pad < 300: fails.append(f'{tag}: the page did not make room for the dock ({pad}px)')
+        if chat:
+            await pg.evaluate("()=>{document.getElementById('chatFab').hidden=false}"); await pg.click('#chatFab')
+            await pg.wait_for_selector('#chat.docked', timeout=2000)
+            if gc:
+                r = await pg.evaluate("()=>{const a=document.querySelector('.gc').getBoundingClientRect(),b=document.getElementById('chat').getBoundingClientRect();return {at:a.top,bt:b.top,ab:a.bottom,split:!document.querySelector('.docksplit').hidden}}")
+                if not (r['at'] < r['bt'] and r['ab'] <= r['bt'] + 1 and r['split']): fails.append(f'{tag}: calculator on top and tutor below, with a size handle, expected ({r})')
+                # drag the calculator out: it floats, the tutor takes the whole side
+                bar = await pg.query_selector('.gcbar b'); bb = await bar.bounding_box()
+                await pg.mouse.move(bb['x'] + 10, bb['y'] + 5); await pg.mouse.down(); await pg.mouse.move(400, 300, steps=8); await pg.mouse.up()
+                r = await pg.evaluate("()=>({gc:document.querySelector('.gc').classList.contains('docked'),h:document.getElementById('chat').getBoundingClientRect().height,H:innerHeight})")
+                if r['gc'] or r['h'] < r['H'] - 2: fails.append(f'{tag}: dragging the calculator out should float it and give the tutor the whole side ({r})')
+                # drop it on the bottom half: docked again, below the tutor (swapped)
+                bb = await bar.bounding_box()
+                await pg.mouse.move(bb['x'] + 10, bb['y'] + 5); await pg.mouse.down(); await pg.mouse.move(1400, 800, steps=8); await pg.mouse.up()
+                r = await pg.evaluate("()=>({d:document.querySelector('.gc').classList.contains('docked'),a:document.querySelector('.gc').getBoundingClientRect().top,b:document.getElementById('chat').getBoundingClientRect().top})")
+                if not (r['d'] and r['a'] > r['b']): fails.append(f'{tag}: dropping the calculator on the bottom half should dock it below the tutor ({r})')
+            await pg.click('#chatClose')
+            if await pg.evaluate("()=>document.getElementById('chat').classList.contains('docked')"): fails.append(f'{tag}: the closed tutor is still docked')
+        if gc:
+            await pg.click('[data-gc="close"]')
+        if await pg.evaluate("()=>document.documentElement.classList.contains('dock-on')"): fails.append(f'{tag}: the page did not take back its space after closing')
+        await pg.evaluate("()=>{localStorage.clear()}")
+    except Exception as e:
+        fails.append(f'{tag}: dock / bar interaction failed: {str(e)[:160]}')
 
 async def interact(pg, page, fails, tag):
     try:

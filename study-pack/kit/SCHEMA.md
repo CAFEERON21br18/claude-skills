@@ -44,9 +44,13 @@
  "worked":   EXAMPLE,           // one step-by-step example (Revisão)
  "exercises":[EXERCISE, …],     // Revisão
  "shortage": "Só há 2 exercícios teus neste tópico.",  // optional one-line notice
- "parts": {"active_recall": {…}, "feynman": {…}}       // one per method in pack.methods (see › Method parts)
+ "parts": {"active_recall": {…}, "feynman": {…}},      // one per method in pack.methods (see › Method parts)
+ "source": [{"ref": "Aula 3, p. 4", "text": "the passage"}, …]   // course passages for the tutor and the grader (see › Course passages)
 }
 ```
+
+### Course passages (`source`)
+The tutor and the grader don't see the user's documents, only the pack. So each topic carries the passages of **the user's own sources** that matter for it: definitions, theorems, rules, methods and notation as the course writes them, worked examples the teacher gave, warnings. Copy them (lightly cleaned: LaTeX for maths, no page headers), don't rewrite them in your words. `ref` = where it is, short and recognisable ("Aula 3, p. 4", "Ficha 2, ex. 5", "Notion › CDI › Limites"). At most 12 000 characters per topic (the build refuses more): keep what a student would ask about. Nothing from outside the user's sources goes here.
 
 **BLOCK** `{"kind": "p|def|thm|formula|method|trap|bookerr|note", "title": "…", "body": "markdown", "explain": "markdown", "plot": "x^2-2"}`
 (`plot` optional: adds "Ver no gráfico" when the calculator is on. `bookerr` = red "Gralha no livro" box.)
