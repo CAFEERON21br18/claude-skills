@@ -799,6 +799,44 @@ const Attach=(function(){
     }
     return {images:images.slice(0,10),text:text.trim(),needImages:images.length>0};
   }
+  function clear(box){ box._files=[]; render(box); }
   $$('.freebox').forEach(bind);
-  return {bind,collect};
+  return {bind,collect,clear};
+})();
+
+/* ===== Grade: correction by Claude (kit 6) =====
+   The model checks the working first in a hidden <check> block, then gives the verdict,
+   so the feedback can't contradict itself. A regrade passes the previous correction,
+   so the new one is an update of it. */
+const Grade=(function(){
+  const CUT=2400;
+  function prompt(ex,typed,hasImg,prev){
+    let p=tf(T.gradePrompt,{course:PACK.course,langName:T.langName,q:readable($('.q',ex)),key:readable($('.key',ex),'button,.self'),img:hasImg?T.imgNote:'',ans:typed||T.seeImage});
+    if(prev&&prev.txt) p+='\n\n'+tf(T.gradePrev,{prev:prev.txt.slice(0,CUT),pv:T.verdict[prev.v||'none'],pans:(prev.ans||T.photoWord).slice(0,800)});
+    return p;
+  }
+  function visible(text){ const t=String(text||''), b=t.indexOf('</check>'); if(b>=0) return t.slice(b+8); return t.indexOf('<check>')>=0?null:t; }
+  /* -> null while the hidden check is still being written, else {v,body} */
+  function parse(text){
+    let t=visible(text); if(t===null) return null; t=t.trim();
+    const first=(t.split('\n')[0]||'').replace(/[*#_`]/g,'').toUpperCase(), W=T.gradeWords;
+    const v=first.includes(W.miss)?'miss':first.includes(W.part)?'part':first.includes(W.ok)?'ok':null;
+    return {v,body:t.split('\n').slice(v?1:0).join('\n').trim()};
+  }
+  function when(t){ const d=new Date(t); return d.toLocaleDateString(T.locale,{day:'numeric',month:'short'})+' '+d.toLocaleTimeString(T.locale,{hour:'2-digit',minute:'2-digit'}); }
+  function show(out,v,body,t){
+    out.hidden=false; out.className='verdict '+(v==='ok'?'v-ok':v?'v-miss':'');
+    out.innerHTML=`<span class="vt">${T.verdict[v||'none']}</span>${t?`<span class="vwhen">${esc(tf(T.gradedAt,{d:when(t)}))}</span>`:''}${md(body||'')}`; typeset(out);
+  }
+  /* one correction; resolves {v,txt,ans,t} or throws the sample error */
+  async function run(sample,ex,box,{typed,images,prev,signal}){
+    const out=$('.verdict',box), hasImg=images.length>0, upd=!!(prev&&prev.txt);
+    out.hidden=false; out.className='verdict'; out.innerHTML=`<span class="vt">${upd?T.regrading:T.thinking}</span>`;
+    const opts={cache:false,modelTier:'complex',onText:({text})=>{ const r=visible(text); if(r!==null&&r.trim()) out.innerHTML=md(r); }};
+    if(signal) opts.signal=signal; if(hasImg) opts.images=images;
+    const {text}=await sample(prompt(ex,typed,hasImg,prev),opts);
+    const r=parse(text)||{v:null,body:String(text||'').replace(/<\/?check>/g,'')}; const t=Date.now(); show(out,r.v,r.body,t);
+    return {v:r.v,txt:r.body.slice(0,CUT),ans:(typed||T.photoWord).slice(0,800),t};
+  }
+  return {run,show,parse};
 })();

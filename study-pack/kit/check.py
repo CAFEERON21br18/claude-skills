@@ -128,6 +128,7 @@ async def run(out_dir, shots):
                         await pg.screenshot(path=str(sd / f'{page}-top.png'))
                     await interact(pg, page, fails, tag)
                     await interact_ui(pg, page, fails, tag)
+                    await keep_answers(pg, page, fails, tag)
                 if width == 400 and scheme == 'dark' and shots:
                     sd = out_dir / 'shots'; sd.mkdir(exist_ok=True)
                     await pg.evaluate('()=>scrollTo(0,0)'); await pg.screenshot(path=str(sd / f'{page}-phone-dark.png'))
@@ -140,6 +141,58 @@ async def run(out_dir, shots):
         await b.close()
     order = {p: i for i, p in enumerate(pages)}
     return sorted(fails, key=lambda f: order.get(f.split(' ', 1)[0], 99))
+
+async def keep_answers(pg, page, fails, tag):
+    """kit 6: a chosen option, the free text and Claude's last correction stay after a reload, until "Redo"."""
+    if page not in ('revisao', 'testes'):
+        return
+    J = lambda s: pg.evaluate(s)
+    async def reload():
+        await pg.wait_for_timeout(250); await pg.reload(); await pg.wait_for_load_state('load'); await pg.wait_for_timeout(500)
+    try:
+        await J("()=>localStorage.clear()"); await reload()
+        if page == 'revisao':
+            mid = await J("""()=>{const ex=document.querySelector('.ex.mcq,.ex.tf'); if(!ex) return null; const g=ex.querySelector('.gatebtn'); if(g) g.click();
+                ex.querySelector('.opt').click(); return ex.id}""")
+            fid = await J("""()=>{const ex=document.querySelector('.ex .freebox textarea'); if(!ex) return null; ex.value='x = 2'; ex.dispatchEvent(new Event('input')); return ex.closest('.ex').id}""")
+            await reload()
+            if mid and not await J(f"()=>{{const ex=document.getElementById('{mid}'); return !!ex.dataset.done && !!ex.querySelector('.opt.right') && !ex.querySelector('.fb').hidden}}"):
+                fails.append(f'{tag}: the chosen option was not kept after a reload')
+            if fid:
+                if await J(f"()=>document.getElementById('{fid}').querySelector('textarea').value") != 'x = 2':
+                    fails.append(f'{tag}: the typed answer was not kept after a reload')
+                await J(f"""()=>{{const k=Object.keys(localStorage).find(k=>{{try{{const s=JSON.parse(localStorage[k]); return s&&s.saved}}catch(e){{return false}}}});
+                    const s=JSON.parse(localStorage[k]); s.saved['{fid}']={{...(s.saved['{fid}']||{{}}),v:'part',txt:'**KEEP-ME** step 2',ans:'x = 2',t:Date.now()}}; localStorage[k]=JSON.stringify(s)}}""")
+                await reload()
+                if not await J(f"()=>{{const v=document.getElementById('{fid}').querySelector('.verdict'); return !v.hidden && v.textContent.includes('KEEP-ME') && !!v.querySelector('.vwhen')}}"):
+                    fails.append(f'{tag}: the last correction was not shown again after a reload')
+                await J(f"()=>document.getElementById('{fid}').querySelector('.redo').click()"); await reload()
+                if await J(f"()=>{{const ex=document.getElementById('{fid}'); return !ex.querySelector('.verdict').hidden || ex.querySelector('textarea').value!==''}}"):
+                    fails.append(f'{tag}: "Redo" did not clear the kept answer and correction')
+            if mid:
+                await J(f"()=>document.getElementById('{mid}').querySelector('.redo').click()"); await reload()
+                if await J(f"()=>!!document.getElementById('{mid}').dataset.done"):
+                    fails.append(f'{tag}: "Redo" did not clear the kept option')
+        else:
+            tid = await J("""()=>{const c=[...document.querySelectorAll('.tst')].find(c=>c.querySelector('.ex.mcq .opt,.ex.tf .opt')); if(!c) return null;
+                c.querySelector('.tstart').click(); const ex=c.querySelector('.ex.mcq,.ex.tf'); const g=ex.querySelector('.gatebtn'); if(g) g.click();
+                ex.querySelector('.opt').click(); return c.dataset.test}""")
+            if not tid:
+                return
+            card = f"document.querySelector('.tst[data-test=\"{tid}\"]')"
+            await reload()
+            if not await J(f"()=>!!{card}.querySelector('.opt.sel')"):
+                fails.append(f'{tag}: the chosen option in a test was not kept after a reload')
+            await J(f"()=>{card}.querySelector('.tfinish').click()"); await reload()
+            if await J(f"()=>{card}.querySelector('.tredo').hidden || !{card}.querySelector('.opt.right')"):
+                fails.append(f'{tag}: a finished test was not shown corrected after a reload')
+            await J(f"()=>{card}.querySelector('.tredo').click()"); await reload()
+            if await J(f"()=>!!{card}.querySelector('.opt.sel,.opt.right')"):
+                fails.append(f'{tag}: "Redo" did not clear the kept test answers')
+        await J("()=>localStorage.clear()")
+    except Exception as e:
+        fails.append(f'{tag}: keeping answers check failed ({str(e)[:120]})')
+
 
 async def interact_ui(pg, page, fails, tag):
     """kit 6: the top bar hides and comes back; the calculator and the tutor dock on the right (the page makes room),
