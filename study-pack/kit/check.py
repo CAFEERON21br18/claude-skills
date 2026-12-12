@@ -18,6 +18,7 @@ from playwright.async_api import async_playwright
 
 KIT = pathlib.Path(__file__).resolve().parent
 CACHE = KIT / '.cache'
+PARALLEL = 6   # pages rendered at the same time
 EXPECT_TOOLS = {  # fixed order of the header tools (ids / classes), optional ones may be absent but never reordered
     'silabo': ['count', 'focusBtn', 'notesBtn', 'themeBtn'],
     'resumo': ['count', 'gcbtn', 'focusBtn', 'notesBtn', 'themeBtn'],
@@ -27,13 +28,18 @@ EXPECT_TOOLS = {  # fixed order of the header tools (ids / classes), optional on
     'plano': ['count', 'origBtn', 'todayBtn', 'hideDoneBtn', 'themeBtn'],
 }
 
+_NPM = {}
+
 def npm(pkg, ver, inner):
+    if (pkg, ver, inner) in _NPM:
+        return _NPM[pkg, ver, inner]
     CACHE.mkdir(exist_ok=True)
     tgz = CACHE / f'{pkg}-{ver}.tgz'
     if not tgz.exists():
         subprocess.run(['npm', 'pack', f'{pkg}@{ver}', '--silent', '--pack-destination', str(CACHE)], check=True, capture_output=True)
     with tarfile.open(tgz) as t:
-        return t.extractfile('package/' + inner).read()
+        _NPM[pkg, ver, inner] = t.extractfile('package/' + inner).read()
+    return _NPM[pkg, ver, inner]
 
 LOCAL = {
     'katex.min.js': ('katex', '0.16.9', 'dist/katex.min.js'),
@@ -72,61 +78,67 @@ async def run(out_dir, shots):
     pages = [p for p in ('silabo', 'resumo', 'revisao', 'testes', 'mapa', 'plano') if (out_dir / f'{p}.html').exists()]
     async with async_playwright() as pw:
         b = await pw.chromium.launch()
-        for page in pages:
-            for width, height in ((400, 860), (1440, 900)):
-                for scheme in ('light', 'dark'):
-                    ctx = await b.new_context(viewport={'width': width, 'height': height}, color_scheme=scheme)
-                    pg = await ctx.new_page(); errs = []
-                    pg.on('pageerror', lambda e, errs=errs: errs.append(str(e)))
-                    pg.on('console', lambda m, errs=errs: errs.append(m.text) if m.type == 'error' and 'fonts.g' not in m.text and 'ERR_' not in m.text else None)
-                    async def route(r):
-                        u = r.request.url; name = u.rsplit('/', 1)[-1]
-                        if 'cdnjs' in u and name in LOCAL:
-                            await r.fulfill(body=npm(*LOCAL[name]), content_type='application/javascript')
-                        elif u.startswith('file:'):
-                            await r.continue_()
-                        else:
-                            await r.abort()
-                    await pg.route('**/*', route)
-                    await pg.goto((out_dir / f'{page}.html').resolve().as_uri(), wait_until='load')
-                    await pg.wait_for_timeout(700)
-                    # open everything that can hide maths
-                    await pg.evaluate("""()=>{document.querySelectorAll('details').forEach(d=>d.open=true);
-                      document.querySelectorAll('.gatebtn').forEach(b=>b.click());
-                      document.querySelectorAll('.key,.fb,.why').forEach(k=>k.hidden=false);}""")
-                    await pg.wait_for_timeout(400)
-                    r = await pg.evaluate(JS_CHECK, page)
-                    tag = f'{page} {width}px {scheme}'
-                    if r['hscroll'] > 0: fails.append(f'{tag}: horizontal scroll {r["hscroll"]}px')
-                    if r['clipped']: fails.append(f'{tag}: clipped maths in {r["clipped"]}')
-                    if r['katexErr']: fails.append(f'{tag}: {r["katexErr"]} .katex-error')
-                    if r['rawDollar']: fails.append(f'{tag}: unrendered $ in {r["rawDollar"]}')
-                    if page not in ('plano', 'mapa', 'testes') and r['hasMaths'] and r['katexN'] == 0: fails.append(f'{tag}: no maths rendered at all (KaTeX not loaded?)')
-                    if r['headerKids'] != ['brand', 'navlinks', 'tools']: fails.append(f'{tag}: header must be brand|navlinks|tools, got {r["headerKids"]}')
-                    exp = [t for t in EXPECT_TOOLS[page] if t in r['tools']]
-                    if r['tools'] != exp: fails.append(f'{tag}: tools order {r["tools"]} ≠ {EXPECT_TOOLS[page]}')
-                    if r['cur'] != 1 or r['navN'] < 3: fails.append(f'{tag}: pack tabs wrong ({r["navN"]} tabs, {r["cur"]} current)')
-                    if r['blank']: fails.append(f'{tag}: target=_blank found')
-                    if width == 1440 and scheme == 'light':
-                        if shots:
-                            sd = out_dir / 'shots'; sd.mkdir(exist_ok=True)
-                            dense = await pg.query_selector_all('.mtx, .katex-display')
-                            for i, el in enumerate(dense[:3]):
-                                try:
-                                    await el.scroll_into_view_if_needed(); await el.screenshot(path=str(sd / f'{page}-dense{i+1}.png'))
-                                except Exception:
-                                    pass
-                            await pg.evaluate('()=>scrollTo(0,0)')
-                            await pg.screenshot(path=str(sd / f'{page}-top.png'))
-                        await interact(pg, page, fails, tag)
-                    if width == 400 and scheme == 'dark' and shots:
+        sem = asyncio.Semaphore(PARALLEL)
+
+        async def one(page, width, height, scheme):
+            async with sem:
+                ctx = await b.new_context(viewport={'width': width, 'height': height}, color_scheme=scheme)
+                pg = await ctx.new_page(); errs = []
+                pg.on('pageerror', lambda e, errs=errs: errs.append(str(e)))
+                pg.on('console', lambda m, errs=errs: errs.append(m.text) if m.type == 'error' and 'fonts.g' not in m.text and 'ERR_' not in m.text else None)
+                async def route(r):
+                    u = r.request.url; name = u.rsplit('/', 1)[-1]
+                    if 'cdnjs' in u and name in LOCAL:
+                        await r.fulfill(body=npm(*LOCAL[name]), content_type='application/javascript')
+                    elif u.startswith('file:'):
+                        await r.continue_()
+                    else:
+                        await r.abort()
+                await pg.route('**/*', route)
+                await pg.goto((out_dir / f'{page}.html').resolve().as_uri(), wait_until='load')
+                await pg.wait_for_timeout(700)
+                # open everything that can hide maths
+                await pg.evaluate("""()=>{document.querySelectorAll('details').forEach(d=>d.open=true);
+                  document.querySelectorAll('.gatebtn').forEach(b=>b.click());
+                  document.querySelectorAll('.key,.fb,.why').forEach(k=>k.hidden=false);}""")
+                await pg.wait_for_timeout(400)
+                r = await pg.evaluate(JS_CHECK, page)
+                tag = f'{page} {width}px {scheme}'
+                if r['hscroll'] > 0: fails.append(f'{tag}: horizontal scroll {r["hscroll"]}px')
+                if r['clipped']: fails.append(f'{tag}: clipped maths in {r["clipped"]}')
+                if r['katexErr']: fails.append(f'{tag}: {r["katexErr"]} .katex-error')
+                if r['rawDollar']: fails.append(f'{tag}: unrendered $ in {r["rawDollar"]}')
+                if page not in ('plano', 'mapa', 'testes') and r['hasMaths'] and r['katexN'] == 0: fails.append(f'{tag}: no maths rendered at all (KaTeX not loaded?)')
+                if r['headerKids'] != ['brand', 'navlinks', 'tools']: fails.append(f'{tag}: header must be brand|navlinks|tools, got {r["headerKids"]}')
+                exp = [t for t in EXPECT_TOOLS[page] if t in r['tools']]
+                if r['tools'] != exp: fails.append(f'{tag}: tools order {r["tools"]} ≠ {EXPECT_TOOLS[page]}')
+                if r['cur'] != 1 or r['navN'] < 3: fails.append(f'{tag}: pack tabs wrong ({r["navN"]} tabs, {r["cur"]} current)')
+                if r['blank']: fails.append(f'{tag}: target=_blank found')
+                if width == 1440 and scheme == 'light':
+                    if shots:
                         sd = out_dir / 'shots'; sd.mkdir(exist_ok=True)
-                        await pg.evaluate('()=>scrollTo(0,0)'); await pg.screenshot(path=str(sd / f'{page}-phone-dark.png'))
-                    for e in errs:
-                        fails.append(f'{tag}: JS error {e[:160]}')
-                    await ctx.close()
+                        # only blocks that can be seen: a hidden one (e.g. a test not opened) made Playwright wait 30 s per shot
+                        dense = [el for el in await pg.query_selector_all('.mtx, .katex-display') if await el.is_visible()]
+                        for i, el in enumerate(dense[:3]):
+                            try:
+                                await el.scroll_into_view_if_needed(timeout=3000); await el.screenshot(path=str(sd / f'{page}-dense{i+1}.png'), timeout=5000)
+                            except Exception:
+                                pass
+                        await pg.evaluate('()=>scrollTo(0,0)')
+                        await pg.screenshot(path=str(sd / f'{page}-top.png'))
+                    await interact(pg, page, fails, tag)
+                if width == 400 and scheme == 'dark' and shots:
+                    sd = out_dir / 'shots'; sd.mkdir(exist_ok=True)
+                    await pg.evaluate('()=>scrollTo(0,0)'); await pg.screenshot(path=str(sd / f'{page}-phone-dark.png'))
+                for e in errs:
+                    fails.append(f'{tag}: JS error {e[:160]}')
+                await ctx.close()
+
+        # every page × width × scheme runs at the same time (PARALLEL at once): same checks, a few times faster than one by one
+        await asyncio.gather(*(one(page, w, h, sch) for page in pages for w, h in ((400, 860), (1440, 900)) for sch in ('light', 'dark')))
         await b.close()
-    return fails
+    order = {p: i for i, p in enumerate(pages)}
+    return sorted(fails, key=lambda f: order.get(f.split(' ', 1)[0], 99))
 
 async def interact(pg, page, fails, tag):
     try:
