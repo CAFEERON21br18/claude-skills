@@ -78,10 +78,12 @@ $$('.freebox').forEach(box=>{
   let ctl=null;
   $('.stop',box).addEventListener('click',()=>ctl&&ctl.abort());
   $('.grade',box).addEventListener('click',async()=>{
-    const files=$('input[type=file]',box)?.files; const hasImg=imgOk&&files&&files.length>0;
-    if(!ta.value.trim()&&!hasImg){err.textContent=T.writeFirst; err.hidden=false; return;}
+    let att={images:[],text:'',needImages:false}; if((box._files||[]).length){ err.textContent=T.attachRead; err.hidden=false; try{ att=await Attach.collect(box); }catch(e){} err.hidden=true; }
+    if(att.needImages&&!imgOk){err.textContent=T.attachNo; err.hidden=false; return;}
+    const files=att.images; const hasImg=files.length>0; const typed=(ta.value.trim()+(att.text?'\n\n'+att.text:'')).trim();
+    if(!typed&&!hasImg){err.textContent=T.writeFirst; err.hidden=false; return;}
     const q=readable($('.q',ex)), key=readable($('.key',ex),'button,.self');
-    const prompt=tf(T.gradePrompt,{course:PACK.course,langName:T.langName,q,key,img:hasImg?T.imgNote:'',ans:ta.value.trim()||T.seeImage});
+    const prompt=tf(T.gradePrompt,{course:PACK.course,langName:T.langName,q,key,img:hasImg?T.imgNote:'',ans:typed||T.seeImage});
     ctl=new AbortController(); out.hidden=false; out.className='verdict'; out.innerHTML=`<span class="vt">${T.thinking}</span>`;
     $('.grade',box).disabled=true; $('.stop',box).hidden=false;
     try{
@@ -91,7 +93,7 @@ $$('.freebox').forEach(box=>{
       const v=first.includes(W.miss)?'miss':first.includes(W.part)?'part':first.includes(W.ok)?'ok':null;
       const lab=T.verdict[v||'none']; const body=text.trim().split('\n').slice(v?1:0).join('\n').trim();
       out.className='verdict '+(v==='ok'?'v-ok':v?'v-miss':''); out.innerHTML=`<span class="vt">${lab}</span>${md(body)}`; typeset(out);
-      if(v) record(id,v==='ok',ta.value.trim()||T.photoWord); $('.redo',ex).hidden=false;
+      if(v) record(id,v==='ok',typed||T.photoWord); $('.redo',ex).hidden=false;
     }catch(e){
       const keep=e&&e.text?md(e.text):''; const msg=T.gradeErr[e&&e.code]||T.gradeErr.other;
       out.innerHTML=keep+`<p class="err">${msg}</p>`;
@@ -103,7 +105,6 @@ async function initSample(){
   if(!window.claude||!claude.use) return;
   try{ sample=await claude.use('sample'); if(!sample) return; $$('.grade').forEach(b=>b.hidden=false);
     const lim=await sample.limits().catch(()=>null); imgOk=!!(lim&&lim.images);
-    if(imgOk) $$('.photo').forEach(p=>{p.hidden=false; const inp=$('input',p); if(lim.images.mediaTypes) inp.accept=lim.images.mediaTypes.join(',');});
   }catch(e){}
 }
 /* history */

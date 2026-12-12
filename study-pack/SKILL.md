@@ -5,7 +5,7 @@ description: Turns course material from Notion or uploaded files into a linked s
 
 # Study Pack
 
-*Skill for kit 5. Step 0 checks that it is still the latest version.*
+*Skill for kit 6. Step 0 checks that it is still the latest version.*
 
 Linked pages for one course (three always, three optional), always built by the **kit** (`kit/` in github.com/CAFEERON21br18/claude-skills, folder `study-pack/kit`):
 
@@ -23,18 +23,18 @@ Linked pages for one course (three always, three optional), always built by the 
 - The questions are **always** the one form from `kit/questions.py`: same questions, same order, every time (what you know only pre-selects answers, it never adds or removes a question). The student changes any answer they like and submits **once**, with Continue, when they are done. Never reword, reorder or split it, never ask its questions one by one, never use another question tool (no AskUserQuestion-style buttons, no "question 1 of 5"), never add a second form. Never list theme names without their colors.
 - If something can't be done with the kit, say so in one line in the final message. Don't work around it in HTML.
 
-What the kit fixes for you (don't re-implement): the header (CDI layout: course line + title on the left, the pack tabs on the right (3 to 6), tools on the second row: countdown · page tools · *As minhas notas* · light/dark button with the sun/moon icon of ruben-bonanni-ribeiro.dev), the topic rail, KaTeX with embedded fonts, wide-maths fitting, notes, tutor chat, graph calculator, focus mode, countdown in calendar days, same-tab links, phone layout, storage.
+What the kit fixes for you (don't re-implement): the header (CDI layout: course line + title on the left, the pack tabs on the right (3 to 6), tools on the second row: countdown · page tools · *As minhas notas* · light/dark button with the sun/moon icon of ruben-bonanni-ribeiro.dev · ⌃ to hide the bar), a layout that uses the width of the screen, the side dock (calculator and tutor open on the right and the page makes room; drag one out to float it, drop it back to dock, drop it on the other's half to swap, handles for their sizes), the attach button on every free answer (photos, PDFs, text files), discreet scrollbars, the topic rail, KaTeX with embedded fonts, wide-maths fitting, notes, tutor chat, graph calculator, focus mode, countdown in calendar days, same-tab links, phone layout, storage.
 
 Tools per page (fixed order, an option that is off is simply absent):
 
 | Page | Header tools | Strip under header |
 |---|---|---|
-| Sílabo | countdown · Foco · As minhas notas · ☾/☀ | — |
-| Resumo | countdown · Calculadora · Foco · As minhas notas · ☾/☀ | — |
-| Revisão | countdown · Calculadora · Foco · Só erradas · Histórico · As minhas notas · ☾/☀ | done / right / to review + saved |
-| Testes | countdown · Hoje · ☾/☀ | tests done + average |
-| Mapa | countdown · ☾/☀ (the map has its own Mapa · Rotas · Treino tabs, zoom and Ouvir inside the page) | — |
-| Plano | countdown · Plano original · Hoje · Esconder feitas · ☾/☀ | sessions done + hours |
+| Sílabo | countdown · Foco · As minhas notas · ☾/☀ · ⌃ | — |
+| Resumo | countdown · Calculadora · Foco · As minhas notas · ☾/☀ · ⌃ | — |
+| Revisão | countdown · Calculadora · Foco · Só erradas · Histórico · As minhas notas · ☾/☀ · ⌃ | done / right / to review + saved |
+| Testes | countdown · Hoje · ☾/☀ · ⌃ | tests done + average |
+| Mapa | countdown · ☾/☀ · ⌃ (the map has its own Mapa · Rotas · Treino tabs, zoom and Ouvir inside the page) | — |
+| Plano | countdown · Plano original · Hoje · Esconder feitas · ☾/☀ · ⌃ | sessions done + hours |
 
 ## Speed: where the time went, and the rules that keep it short
 
@@ -54,7 +54,7 @@ In **one message**, in parallel:
 1. `rm -rf /tmp/sp && git clone --depth 1 https://github.com/CAFEERON21br18/claude-skills /tmp/sp && rm -rf ./kit && cp -r /tmp/sp/study-pack/kit ./kit && cat kit/VERSION`
 2. List the user's artifacts (`Artifact` list, scope "all", limit 200).
 
-**Always the latest version.** This SKILL.md goes with **kit 5**. If `kit/VERSION` prints a higher number, this copy of the skill is out of date: read `/tmp/sp/study-pack/SKILL.md` and follow it instead, and say once at the end that the installed skill should be re-uploaded. Never use a copy of the skill or of the kit from project files, memory or an earlier chat: only the fresh clone. Read `kit/SCHEMA.md` after the form, not before.
+**Always the latest version.** This SKILL.md goes with **kit 6**. If `kit/VERSION` prints a higher number, this copy of the skill is out of date: read `/tmp/sp/study-pack/SKILL.md` and follow it instead, and say once at the end that the installed skill should be re-uploaded. Never use a copy of the skill or of the kit from project files, memory or an earlier chat: only the fresh clone. Read `kit/SCHEMA.md` after the form, not before.
 
 **Existing pack?** In the list, look for "Sílabo/Syllabus/Programa — <Course>", "Resumo — <Course>", "Revisão/Revision — <Course>", "Testes tipo/Tests — <Course>", "Mapa/Map/Carte — <Course>", "Plano — <Course>" or close names. Pass the matches to the form (`--existing "Name|Name"`): the student picks "new" or "update" **in the form**, never in a separate question. No course named yet → no `--existing`.
 
@@ -165,7 +165,7 @@ The Plano adapts itself in the page (nothing to write, never edit the plan for i
 1. **Reserve the URLs** (new pack, or a page added to a pack): `python3 kit/build.py pack --placeholders` writes one tiny page per new page in `pack/placeholders/`. Publish each one (same message as the Step 3 wave; icon "book", "map" for the Mapa, "check" for the Testes) and put the URLs in `pack.json` → `urls` (`testes` and `mapa` included). Update: the URLs are already in `pack.json`.
 2. `python3 kit/build.py pack --out pack/out` (stops on any schema error: fix the JSON, never the HTML).
 3. `python3 kit/check.py pack/out --shots` must print **ALL CHECKS PASSED** (no page overflow at 400 / 1440 px light & dark, nothing clipped, 0 KaTeX errors, no raw `$`, no JS error, fixed header and tool order, no new-tab links, interactions work). It takes about 10–20 s. Look at 3 shots at most in `pack/out/shots/` (a header, the densest maths block, phone dark). On a failure, fix the JSON for everything listed, rebuild, re-check once.
-4. Load `artifact-capabilities` and declare what the pages use: account storage (`db`) and viewer identity (`user`) for notes, history and ticks; asking Claude (`sample`) for the tutor and the grading (Sílabo, Resumo, Revisão, Testes). Plano and Mapa: `db` + `user` only (the build warns that `sample` is mentioned in the shared code; ignore it for those two).
+4. Load `artifact-capabilities` and declare what the pages use: account storage (`db`) and viewer identity (`user`) for notes, history and ticks; asking Claude **with images** (`sample: {images: true}`) for the tutor and the grading (Sílabo, Resumo, Revisão, Testes): without `images: true` the photos and PDFs attached to an answer cannot be graded. Plano and Mapa: `db` + `user` only (the build warns that `sample` is mentioned in the shared code; ignore it for those two).
 5. Publish every page to its `url`, all in one message, on the version from the placeholder's publish result (update: from the read in Update mode). The pages already carry each other's URLs: no second build, no second publish.
 6. Adding the Mapa or the Testes to an existing pack: its placeholder gives the URL; the existing pages are rebuilt with the new tab and published to their own URLs in the same step (progress is kept: storage keys do not change). Adding the Testes to an existing plan: set `features.tests`, re-run `plan.py` only if the user agrees to lose the old ticks (say so); otherwise keep `plan.json` and the daily tests are made only for days that already have a `quiz`.
 

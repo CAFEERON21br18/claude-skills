@@ -20,12 +20,12 @@ KIT = pathlib.Path(__file__).resolve().parent
 CACHE = KIT / '.cache'
 PARALLEL = 6   # pages rendered at the same time
 EXPECT_TOOLS = {  # fixed order of the header tools (ids / classes), optional ones may be absent but never reordered
-    'silabo': ['count', 'focusBtn', 'notesBtn', 'themeBtn'],
-    'resumo': ['count', 'gcbtn', 'focusBtn', 'notesBtn', 'themeBtn'],
-    'revisao': ['count', 'gcbtn', 'focusBtn', 'reviewBtn', 'histBtn', 'notesBtn', 'themeBtn'],
-    'testes': ['count', 'todayBtn', 'themeBtn'],
-    'mapa': ['count', 'themeBtn'],
-    'plano': ['count', 'origBtn', 'todayBtn', 'hideDoneBtn', 'themeBtn'],
+    'silabo': ['count', 'focusBtn', 'notesBtn', 'themeBtn', 'barBtn'],
+    'resumo': ['count', 'gcbtn', 'focusBtn', 'notesBtn', 'themeBtn', 'barBtn'],
+    'revisao': ['count', 'gcbtn', 'focusBtn', 'reviewBtn', 'histBtn', 'notesBtn', 'themeBtn', 'barBtn'],
+    'testes': ['count', 'todayBtn', 'themeBtn', 'barBtn'],
+    'mapa': ['count', 'themeBtn', 'barBtn'],
+    'plano': ['count', 'origBtn', 'todayBtn', 'hideDoneBtn', 'themeBtn', 'barBtn'],
 }
 
 _NPM = {}
@@ -127,6 +127,7 @@ async def run(out_dir, shots):
                         await pg.evaluate('()=>scrollTo(0,0)')
                         await pg.screenshot(path=str(sd / f'{page}-top.png'))
                     await interact(pg, page, fails, tag)
+                    await interact_ui(pg, page, fails, tag)
                 if width == 400 and scheme == 'dark' and shots:
                     sd = out_dir / 'shots'; sd.mkdir(exist_ok=True)
                     await pg.evaluate('()=>scrollTo(0,0)'); await pg.screenshot(path=str(sd / f'{page}-phone-dark.png'))
@@ -139,6 +140,52 @@ async def run(out_dir, shots):
         await b.close()
     order = {p: i for i, p in enumerate(pages)}
     return sorted(fails, key=lambda f: order.get(f.split(' ', 1)[0], 99))
+
+async def interact_ui(pg, page, fails, tag):
+    """kit 6: the top bar hides and comes back; the calculator and the tutor dock on the right (the page makes room),
+    stack, float when dragged out, swap when dropped on the other's half; every free answer has an attach button."""
+    try:
+        await pg.click('#barBtn'); await pg.wait_for_selector('#barShow:not([hidden])', timeout=2000)
+        if await pg.evaluate("()=>getComputedStyle(document.querySelector('.top')).display!=='none'"): fails.append(f'{tag}: the top bar did not hide')
+        await pg.click('#barShow'); await pg.wait_for_selector('#barShow', state='hidden', timeout=2000)
+        if page not in ('resumo', 'revisao'):
+            return
+        if page == 'revisao' and await pg.query_selector('.freebox'):
+            if not await pg.evaluate("()=>[...document.querySelectorAll('.freebox')].every(b=>b.querySelector('.attach')&&b.querySelector('.attach').offsetParent!==null||b.closest('[hidden],details:not([open])'))"):
+                fails.append(f'{tag}: a free answer has no visible "attach a photo or document" button')
+        gc, chat = await pg.query_selector('.gc'), await pg.query_selector('#chat')
+        if gc is None and await pg.query_selector('.gcbtn'):
+            await pg.click('.gcbtn'); await pg.wait_for_selector('.gc canvas', timeout=4000)
+        gc = await pg.query_selector('.gc')
+        if gc and await pg.evaluate("()=>!document.querySelector('.gc').hidden"):
+            if not await pg.evaluate("()=>document.documentElement.classList.contains('dock-on')&&document.querySelector('.gc').classList.contains('docked')"):
+                fails.append(f'{tag}: the calculator did not dock on the right'); return
+            pad = await pg.evaluate("()=>parseFloat(getComputedStyle(document.body).paddingRight)")
+            if pad < 300: fails.append(f'{tag}: the page did not make room for the dock ({pad}px)')
+        if chat:
+            await pg.evaluate("()=>{document.getElementById('chatFab').hidden=false}"); await pg.click('#chatFab')
+            await pg.wait_for_selector('#chat.docked', timeout=2000)
+            if gc:
+                r = await pg.evaluate("()=>{const a=document.querySelector('.gc').getBoundingClientRect(),b=document.getElementById('chat').getBoundingClientRect();return {at:a.top,bt:b.top,ab:a.bottom,split:!document.querySelector('.docksplit').hidden}}")
+                if not (r['at'] < r['bt'] and r['ab'] <= r['bt'] + 1 and r['split']): fails.append(f'{tag}: calculator on top and tutor below, with a size handle, expected ({r})')
+                # drag the calculator out: it floats, the tutor takes the whole side
+                bar = await pg.query_selector('.gcbar b'); bb = await bar.bounding_box()
+                await pg.mouse.move(bb['x'] + 10, bb['y'] + 5); await pg.mouse.down(); await pg.mouse.move(400, 300, steps=8); await pg.mouse.up()
+                r = await pg.evaluate("()=>({gc:document.querySelector('.gc').classList.contains('docked'),h:document.getElementById('chat').getBoundingClientRect().height,H:innerHeight})")
+                if r['gc'] or r['h'] < r['H'] - 2: fails.append(f'{tag}: dragging the calculator out should float it and give the tutor the whole side ({r})')
+                # drop it on the bottom half: docked again, below the tutor (swapped)
+                bb = await bar.bounding_box()
+                await pg.mouse.move(bb['x'] + 10, bb['y'] + 5); await pg.mouse.down(); await pg.mouse.move(1400, 800, steps=8); await pg.mouse.up()
+                r = await pg.evaluate("()=>({d:document.querySelector('.gc').classList.contains('docked'),a:document.querySelector('.gc').getBoundingClientRect().top,b:document.getElementById('chat').getBoundingClientRect().top})")
+                if not (r['d'] and r['a'] > r['b']): fails.append(f'{tag}: dropping the calculator on the bottom half should dock it below the tutor ({r})')
+            await pg.click('#chatClose')
+            if await pg.evaluate("()=>document.getElementById('chat').classList.contains('docked')"): fails.append(f'{tag}: the closed tutor is still docked')
+        if gc:
+            await pg.click('[data-gc="close"]')
+        if await pg.evaluate("()=>document.documentElement.classList.contains('dock-on')"): fails.append(f'{tag}: the page did not take back its space after closing')
+        await pg.evaluate("()=>{localStorage.clear()}")
+    except Exception as e:
+        fails.append(f'{tag}: dock / bar interaction failed: {str(e)[:160]}')
 
 async def interact(pg, page, fails, tag):
     try:
