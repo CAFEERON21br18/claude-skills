@@ -513,6 +513,19 @@
      "O que faço diferente na próxima sessão?"
     ]
    }
+  },
+  "attach": "Juntar foto ou documento",
+  "attachNo": "Aqui o Claude não consegue ver imagens nem PDFs: escreve a resolução no quadro.",
+  "attachDel": "Retirar",
+  "attachRead": "A ler o ficheiro…",
+  "bar": {
+   "hide": "Esconder a barra",
+   "show": "Mostrar a barra"
+  },
+  "dock": {
+   "pin": "Fixar à direita",
+   "float": "Soltar da direita",
+   "move": "Arrasta para mover; larga à direita para fixar"
   }
  },
  "fr": {
@@ -1030,6 +1043,19 @@
      "Que vais-je faire autrement à la prochaine séance ?"
     ]
    }
+  },
+  "attach": "Joindre une photo ou un document",
+  "attachNo": "Ici Claude ne peut pas voir les images ni les PDF : écris ta résolution dans le cadre.",
+  "attachDel": "Retirer",
+  "attachRead": "Lecture du fichier…",
+  "bar": {
+   "hide": "Masquer la barre",
+   "show": "Afficher la barre"
+  },
+  "dock": {
+   "pin": "Fixer à droite",
+   "float": "Détacher de la droite",
+   "move": "Glisse pour déplacer ; lâche à droite pour fixer"
   }
  },
  "en": {
@@ -1546,6 +1572,19 @@
      "What will I do differently next session?"
     ]
    }
+  },
+  "attach": "Attach a photo or document",
+  "attachNo": "Claude cannot see images or PDFs here: type your working in the box.",
+  "attachDel": "Remove",
+  "attachRead": "Reading the file…",
+  "bar": {
+   "hide": "Hide the bar",
+   "show": "Show the bar"
+  },
+  "dock": {
+   "pin": "Dock on the right",
+   "float": "Undock",
+   "move": "Drag to move; drop on the right to dock"
   }
  }
 }

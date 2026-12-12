@@ -71,9 +71,11 @@ function redo(card){
 /* free answers can be graded by Claude (after the end, or any time) */
 async function grade(card,ex){
   const box=$('.freebox',ex), ta=$('textarea',box), err=$('.err',box), out=$('.verdict',box);
-  const files=$('input[type=file]',box)?.files; const hasImg=imgOk&&files&&files.length>0;
-  if(!ta.value.trim()&&!hasImg){err.textContent=T.writeFirst; err.hidden=false; return;}
-  const prompt=tf(T.gradePrompt,{course:PACK.course,langName:T.langName,q:readable($('.q',ex)),key:readable($('.key',ex),'button,.self'),img:hasImg?T.imgNote:'',ans:ta.value.trim()||T.seeImage});
+  let att={images:[],text:'',needImages:false}; if((box._files||[]).length){ err.textContent=T.attachRead; err.hidden=false; try{ att=await Attach.collect(box); }catch(e){} err.hidden=true; }
+  if(att.needImages&&!imgOk){err.textContent=T.attachNo; err.hidden=false; return;}
+  const files=att.images; const hasImg=files.length>0; const typed=(ta.value.trim()+(att.text?'\n\n'+att.text:'')).trim();
+  if(!typed&&!hasImg){err.textContent=T.writeFirst; err.hidden=false; return;}
+  const prompt=tf(T.gradePrompt,{course:PACK.course,langName:T.langName,q:readable($('.q',ex)),key:readable($('.key',ex),'button,.self'),img:hasImg?T.imgNote:'',ans:typed||T.seeImage});
   out.hidden=false; out.className='verdict'; out.innerHTML=`<span class="vt">${T.thinking}</span>`; const g=$('.grade',box); g.disabled=true;
   try{
     const opts={cache:false,onText:({text})=>{out.innerHTML=md(text)}}; if(hasImg) opts.images=files;
@@ -87,7 +89,7 @@ async function grade(card,ex){
 async function initSample(){
   if(!window.claude||!claude.use){ $('#gradeOff').hidden=false; return; }
   try{ sample=await claude.use('sample'); if(!sample){ $('#gradeOff').hidden=false; return; } $$('.grade').forEach(b=>b.hidden=false);
-    const lim=await sample.limits().catch(()=>null); imgOk=!!(lim&&lim.images); if(imgOk) $$('.photo').forEach(p=>p.hidden=false);
+    const lim=await sample.limits().catch(()=>null); imgOk=!!(lim&&lim.images);
   }catch(e){ $('#gradeOff').hidden=false; }
 }
 /* today's test */

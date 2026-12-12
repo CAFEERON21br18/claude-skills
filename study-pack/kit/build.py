@@ -373,6 +373,11 @@ def theme_css(pack, family):
 # ---------------------------------------------------------------- shared pieces
 MOON = '<svg class="moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg>'
 SUN = '<svg class="sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>'
+CHEV_UP = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 10l4.5-4.5 4.5 4.5"/></svg>'
+CHEV_DOWN = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 6l4.5 4.5 4.5-4.5"/></svg>'
+CLIP = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13.5 7.5l-5.6 5.6a3.3 3.3 0 0 1-4.7-4.7l5.9-5.9a2.2 2.2 0 0 1 3.1 3.1l-5.9 5.9a1.1 1.1 0 0 1-1.6-1.6l5.4-5.4"/></svg>'
+GRIP = '<span class="dockgrip" aria-hidden="true"><svg viewBox="0 0 14 14" fill="currentColor"><circle cx="4" cy="3" r="1.3"/><circle cx="10" cy="3" r="1.3"/><circle cx="4" cy="7" r="1.3"/><circle cx="10" cy="7" r="1.3"/><circle cx="4" cy="11" r="1.3"/><circle cx="10" cy="11" r="1.3"/></svg></span>'
+ATTACH_ACCEPT = 'image/*,application/pdf,.pdf,.txt,.md,.tex,text/plain'
 
 MONTHS = {
     'pt': ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'],
@@ -419,6 +424,7 @@ def header(pack, page, S, mapkind='causal'):
     if page not in ('plano', 'mapa', 'testes'):
         tools.append(f'<button type="button" class="btn" id="notesBtn">{S["notes"]}<span data-notecount></span></button>')
     tools.append(f'<button type="button" class="theme" id="themeBtn" aria-label="{a(S["themeAria"])}" title="{a(S["themeAria"])}">{MOON}{SUN}</button>')
+    tools.append(f'<button type="button" class="barbtn" id="barBtn" aria-expanded="true" aria-label="{a(S["bar"]["hide"])}" title="{a(S["bar"]["hide"])}">{CHEV_UP}</button>')
     title = f'{S["pageLong"][page] if page != "mapa" else S["mapa"]["kinds"][mapkind]["title"]} — {pack["course"]}'
     strip = ''
     if page == 'revisao' and F.get('progress', True):
@@ -426,7 +432,8 @@ def header(pack, page, S, mapkind='causal'):
     if page in ('plano', 'testes'):
         strip = '<div class="overall"><div class="wrap"><span id="oText" class="mono"></span><div class="bar" aria-hidden="true"><i class="okb" id="oOk"></i></div><span id="saved" class="saved"></span></div></div>'
     return (f'<div class="top"><div class="band"><div class="wrap"><div class="brand"><span class="eyebrow">{a(kicker(pack))}</span><h1>{a(title)}</h1></div>'
-            f'<nav class="navlinks" aria-label="{a(S["packNav"])}">{nav}</nav><div class="tools">{"".join(tools)}</div></div></div>{strip}</div>'), title
+            f'<nav class="navlinks" aria-label="{a(S["packNav"])}">{nav}</nav><div class="tools">{"".join(tools)}</div></div></div>{strip}</div>'
+            f'<button type="button" class="barshow" id="barShow" hidden>{CHEV_DOWN}<span>{a(S["bar"]["show"])}</span></button>'), title
 
 def rail(pack, page, S):
     lis = ''.join(
@@ -450,9 +457,9 @@ def drawers(pack, page, S):
                 f'<p class="hint" id="notesWhere"></p><ul class="dlist" id="notesList"></ul></aside>')
     if page not in ('plano', 'mapa', 'testes') and F.get('tutor', True):
         out += (f'<button type="button" class="btn solid chatfab" id="chatFab" hidden>{U["fab"]}</button>'
-                f'<section class="chat" id="chat" hidden aria-label="{a(U["title"].format(short=pack["short"]))}"><header><div class="ct"><b>{a(U["title"].format(short=pack["short"]))}</b><span class="eyebrow" id="chatTopic"></span></div><button type="button" class="btn sm" id="chatClose">{S["close"]}</button></header>'
+                f'<section class="chat" id="chat" hidden aria-label="{a(U["title"].format(short=pack["short"]))}"><header title="{a(S["dock"]["move"])}">{GRIP}<div class="ct"><b>{a(U["title"].format(short=pack["short"]))}</b><span class="eyebrow" id="chatTopic"></span></div><button type="button" class="btn sm" data-dock="chat" aria-label="{a(S["dock"]["float"])}">⇱</button><button type="button" class="btn sm" id="chatClose">{S["close"]}</button></header>'
                 f'<div class="ctxchip" id="ctxChip" hidden><span id="ctxLbl"></span><button type="button" class="linkbtn" id="ctxClear">{U["clear"]}</button></div>'
-                f'<div class="msgs" id="msgs" aria-live="polite"></div><form class="chatform" id="chatForm"><label class="lbl" for="chatIn" hidden>{U["q"]}</label><textarea id="chatIn" rows="1" placeholder="{a(U["ph"])}"></textarea><button type="submit" class="btn solid" id="chatSend">{U["send"]}</button></form></section>')
+                f'<div class="msgs" id="msgs" aria-live="polite"></div><form class="chatform" id="chatForm"><label class="lbl" for="chatIn" hidden>{U["q"]}</label><textarea id="chatIn" rows="1" placeholder="{a(U["ph"])}"></textarea><button type="submit" class="btn solid" id="chatSend">{U["send"]}</button></form><div class="chatrs" aria-hidden="true"></div></section>')
     return out
 
 def askb(S):
@@ -568,7 +575,7 @@ def page_resumo(pack, topics, S, cx):
 def free_box(eid, S, with_showkey):
     sk = f'<button type="button" class="btn showkey">{S["showKey"]}</button>' if with_showkey else ''
     return (f'<div class="freebox"><label class="lbl" for="ta-{eid}">{S["yourWork"]}</label><textarea id="ta-{eid}" rows="5" placeholder="{a(S["workPh"])}"></textarea>'
-            f'<div class="photo" hidden><label class="lbl" for="ph-{eid}">{S["photo"]}</label><input type="file" id="ph-{eid}" accept="image/*" multiple></div><p class="err" hidden></p>'
+            f'<div class="photo"><input type="file" class="attachin" id="ph-{eid}" accept="{ATTACH_ACCEPT}" multiple><label class="btn ghost attach" for="ph-{eid}">{CLIP}<span>{S["attach"]}</span></label><ul class="files" aria-live="polite"></ul></div><p class="err" hidden></p>'
             f'<div class="acts"><button type="button" class="btn solid grade" hidden>{S["grade"]}</button><button type="button" class="btn stop" hidden>{S["stop"]}</button>{sk}</div><div class="verdict" hidden></div></div>')
 
 def hints_html(e, cx, S):
