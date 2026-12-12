@@ -331,7 +331,8 @@
     "files": "Ficheiros juntados pelo aluno (enviados como imagens quando possível):",
     "grade": "Correção já dada pelo Claude:",
     "key": "Resolução de referência:"
-   }
+   },
+   "course": "Excertos dos documentos do curso do aluno sobre este tema (a referência principal: usa a notação, as definições e os métodos deles; quando te apoiares num, cita-o pela referência entre parênteses retos, ex. «como em [Aula 3, p. 4]»; se a pergunta sair destes excertos, responde na mesma com o teu conhecimento e diz que não está nos documentos):\n\"\"\"{text}\"\"\""
   },
   "gc": {
    "title": "Calculadora gráfica",
@@ -541,7 +542,8 @@
   },
   "gradePrev": "Correção anterior (de uma versão anterior desta resposta: \"{pans}\"), veredicto {pv}:\n{prev}\n\nEsta é uma nova versão (texto novo ou nova foto/documento). Atualiza essa correção em vez de começar do zero: diz primeiro, numa linha, o que ficou corrigido e o que continua errado, depois o resto. O veredicto é o desta nova versão.",
   "regrading": "A atualizar a correção…",
-  "gradedAt": "corrigido a {d}"
+  "gradedAt": "corrigido a {d}",
+  "gradeCourse": "Excertos dos documentos do curso sobre este tema (aceita os métodos e a notação que aqui estão, mesmo que sejam diferentes da resolução de referência):\n\"\"\"{text}\"\"\""
  },
  "fr": {
   "locale": "fr-FR",
@@ -875,7 +877,8 @@
     "files": "Fichiers joints par l'élève (envoyés en images quand c'est possible) :",
     "grade": "Correction déjà donnée par Claude :",
     "key": "Résolution de référence :"
-   }
+   },
+   "course": "Extraits des documents de cours de l'élève sur ce thème (la référence principale : utilise leur notation, leurs définitions et leurs méthodes ; quand tu t'appuies sur l'un d'eux, cite-le par sa référence entre crochets, ex. « comme dans [Cours 3, p. 4] » ; si la question sort de ces extraits, réponds quand même avec tes connaissances et dis que ce n'est pas dans ses documents) :\n\"\"\"{text}\"\"\""
   },
   "gc": {
    "title": "Calculatrice graphique",
@@ -1086,7 +1089,8 @@
   },
   "gradePrev": "Correction précédente (d'une version antérieure de cette réponse : « {pans} »), verdict {pv} :\n{prev}\n\nCeci est une nouvelle version (nouveau texte ou nouvelle photo/document). Mets cette correction à jour au lieu de repartir de zéro : dis d'abord, en une ligne, ce qui est maintenant corrigé et ce qui reste faux, puis le reste. Le verdict est celui de cette nouvelle version.",
   "regrading": "Mise à jour de la correction…",
-  "gradedAt": "corrigé le {d}"
+  "gradedAt": "corrigé le {d}",
+  "gradeCourse": "Extraits des documents de cours sur ce thème (accepte les méthodes et la notation qui y sont, même si elles diffèrent de la résolution de référence) :\n\"\"\"{text}\"\"\""
  },
  "en": {
   "locale": "en-GB",
@@ -1420,7 +1424,8 @@
     "files": "Files attached by the student (sent as images when possible):",
     "grade": "Correction already given by Claude:",
     "key": "Reference solution:"
-   }
+   },
+   "course": "Passages from the student's own course documents on this topic (the main reference: use their notation, definitions and methods; when you rely on one, cite it by its reference in square brackets, e.g. \"as in [Lecture 3, p. 4]\"; if the question goes beyond them, still answer from your own knowledge and say it is not in their documents):\n\"\"\"{text}\"\"\""
   },
   "gc": {
    "title": "Graph calculator",
@@ -1630,6 +1635,7 @@
   },
   "gradePrev": "Previous correction (of an earlier version of this answer: \"{pans}\"), verdict {pv}:\n{prev}\n\nThis is a new version (new text or a new photo/document). Update that correction instead of starting over: first say, in one line, what is now fixed and what is still wrong, then the rest. The verdict is for this new version.",
   "regrading": "Updating the correction…",
-  "gradedAt": "graded {d}"
+  "gradedAt": "graded {d}",
+  "gradeCourse": "Passages from the course documents on this topic (accept the methods and notation found here, even when they differ from the reference solution):\n\"\"\"{text}\"\"\""
  }
 }
