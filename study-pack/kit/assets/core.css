@@ -244,6 +244,7 @@ input[type=file]{font:inherit;font-size:14px;max-width:100%}
 .verdict{border-radius:10px;padding:12px 14px;background:var(--accent2-soft);display:flex;flex-direction:column;gap:6px}
 .verdict.v-ok{background:var(--ok-soft)} .verdict.v-miss{background:var(--bad-soft)}
 .verdict .vt{font-weight:700}
+.verdict .vwhen{font-size:.78em;color:var(--muted,#888);margin-top:-4px}
 .key{border-top:1px dashed var(--line);padding-top:12px;display:flex;flex-direction:column;gap:10px}
 .key h5{font-size:13px;font-family:var(--f-mono);letter-spacing:.07em;text-transform:uppercase;color:var(--ok)}
 .self{display:flex;gap:8px;align-items:center;flex-wrap:wrap;color:var(--muted);font-size:14px}

@@ -236,7 +236,7 @@
    "refused": "O Claude não corrigiu esta resposta. Usa \"Ver resolução\".",
    "other": "A correção falhou. Tenta outra vez ou usa \"Ver resolução\"."
   },
-  "gradePrompt": "És professor de {course}. Corrige a resolução de um aluno, em {langName}.\n\nEnunciado: {q}\n\nResolução de referência: {key}\n\nResolução do aluno{img}:\n{ans}\n\nFormato da resposta:\n1.ª linha: exatamente uma destas palavras: CORRETO, PARCIAL ou ERRADO.\nDepois, em no máximo 8 linhas: o que está certo, o erro principal (se houver) e a resolução corrigida passo a passo. Matemática em LaTeX entre $...$. Usa **negrito** para ênfase. Sê direto, sem elogios vazios.",
+  "gradePrompt": "És professor de {course}. Corrige a resolução de um aluno, em {langName}.\n\nEnunciado: {q}\n\nResolução de referência: {key}\n\nResolução do aluno{img}:\n{ans}\n\nComo corrigir:\n1. Primeiro escreve a tua verificação entre <check> e </check> (o aluno não a vê): transcreve os passos do aluno (lê a imagem com atenção, se houver), depois, passo a passo, compara com a referência e refaz tu mesmo cada cálculo. Uma resposta equivalente (outra ordem, outra notação, forma não simplificada, outro método válido) está certa. Decide aí o veredicto.\n2. Depois do </check>, 1.ª linha: exatamente uma destas palavras: CORRETO, PARCIAL ou ERRADO.\n3. Depois, em no máximo 8 linhas: o que está certo, o erro principal (se houver) e a resolução corrigida passo a passo.\nRegras: nunca digas que um passo está errado para depois dizer que está certo; o texto tem de concordar com o veredicto e com a tua verificação. Se não conseguires ler uma parte, di-lo em vez de adivinhar. Matemática em LaTeX entre $...$. Usa **negrito** para ênfase. Sê direto, sem elogios vazios.",
   "gradeWords": {
    "ok": "CORRET",
    "part": "PARCIAL",
@@ -419,7 +419,8 @@
    "unanswered": "sem resposta",
    "overall": "{done} de {total} testes feitos · média {avg}",
    "noAvg": "–",
-   "last": "Último: {p}% ({d})"
+   "last": "Último: {p}% ({d})",
+   "resume": "Continuar"
   },
   "methods": {
    "eyebrow": "Método",
@@ -526,7 +527,10 @@
    "pin": "Fixar à direita",
    "float": "Soltar da direita",
    "move": "Arrasta para mover; larga à direita para fixar"
-  }
+  },
+  "gradePrev": "Correção anterior (de uma versão anterior desta resposta: \"{pans}\"), veredicto {pv}:\n{prev}\n\nEsta é uma nova versão (texto novo ou nova foto/documento). Atualiza essa correção em vez de começar do zero: diz primeiro, numa linha, o que ficou corrigido e o que continua errado, depois o resto. O veredicto é o desta nova versão.",
+  "regrading": "A atualizar a correção…",
+  "gradedAt": "corrigido a {d}"
  },
  "fr": {
   "locale": "fr-FR",
@@ -765,7 +769,7 @@
    "refused": "Claude n'a pas corrigé cette réponse. Utilise « Voir la résolution ».",
    "other": "La correction a échoué. Réessaie ou utilise « Voir la résolution »."
   },
-  "gradePrompt": "Tu es professeur de {course}. Corrige la résolution d'un élève, en {langName}.\n\nÉnoncé : {q}\n\nRésolution de référence : {key}\n\nRésolution de l'élève{img} :\n{ans}\n\nFormat de la réponse :\n1re ligne : exactement un de ces mots : CORRECT, PARTIEL ou FAUX.\nEnsuite, en 8 lignes au plus : ce qui est juste, l'erreur principale (s'il y en a une) et la résolution corrigée pas à pas. Maths en LaTeX entre $...$. Utilise le **gras** pour insister. Sois direct, sans compliments vides.",
+  "gradePrompt": "Tu es professeur de {course}. Corrige la résolution d'un élève, en {langName}.\n\nÉnoncé : {q}\n\nRésolution de référence : {key}\n\nRésolution de l'élève{img} :\n{ans}\n\nComment corriger :\n1. Écris d'abord ta vérification entre <check> et </check> (l'élève ne la voit pas) : recopie les étapes de l'élève (lis l'image avec attention s'il y en a une), puis, étape par étape, compare avec la référence et refais toi-même chaque calcul. Une réponse équivalente (autre ordre, autre notation, forme non simplifiée, autre méthode valable) est juste. Décide là le verdict.\n2. Après le </check>, 1re ligne : exactement un de ces mots : CORRECT, PARTIEL ou FAUX.\n3. Ensuite, en 8 lignes au plus : ce qui est juste, l'erreur principale (s'il y en a une) et la résolution corrigée pas à pas.\nRègles : ne dis jamais qu'une étape est fausse pour dire ensuite qu'elle est juste ; le texte doit être d'accord avec le verdict et avec ta vérification. Si tu n'arrives pas à lire une partie, dis-le au lieu de deviner. Maths en LaTeX entre $...$. Utilise le **gras** pour insister. Sois direct, sans compliments vides.",
   "gradeWords": {
    "ok": "CORRECT",
    "part": "PARTIEL",
@@ -948,7 +952,8 @@
    "unanswered": "sans réponse",
    "overall": "{done} sur {total} tests faits · moyenne {avg}",
    "noAvg": "–",
-   "last": "Dernier : {p} % ({d})"
+   "last": "Dernier : {p} % ({d})",
+   "resume": "Reprendre"
   },
   "methods": {
    "eyebrow": "Méthode",
@@ -1056,7 +1061,10 @@
    "pin": "Fixer à droite",
    "float": "Détacher de la droite",
    "move": "Glisse pour déplacer ; lâche à droite pour fixer"
-  }
+  },
+  "gradePrev": "Correction précédente (d'une version antérieure de cette réponse : « {pans} »), verdict {pv} :\n{prev}\n\nCeci est une nouvelle version (nouveau texte ou nouvelle photo/document). Mets cette correction à jour au lieu de repartir de zéro : dis d'abord, en une ligne, ce qui est maintenant corrigé et ce qui reste faux, puis le reste. Le verdict est celui de cette nouvelle version.",
+  "regrading": "Mise à jour de la correction…",
+  "gradedAt": "corrigé le {d}"
  },
  "en": {
   "locale": "en-GB",
@@ -1295,7 +1303,7 @@
    "refused": "Claude didn't grade this answer. Use \"Show solution\".",
    "other": "Grading failed. Try again or use \"Show solution\"."
   },
-  "gradePrompt": "You teach {course}. Grade a student's working, in {langName}.\n\nQuestion: {q}\n\nReference solution: {key}\n\nStudent's working{img}:\n{ans}\n\nAnswer format:\nFirst line: exactly one of these words: CORRECT, PARTIAL or WRONG.\nThen, in at most 8 lines: what is right, the main mistake (if any) and the corrected working step by step. Maths in LaTeX between $...$. Use **bold** for emphasis. Be direct, no empty praise.",
+  "gradePrompt": "You teach {course}. Grade a student's working, in {langName}.\n\nQuestion: {q}\n\nReference solution: {key}\n\nStudent's working{img}:\n{ans}\n\nHow to grade:\n1. First write your check between <check> and </check> (the student does not see it): copy out the student's steps (read the image carefully, if there is one), then, step by step, compare with the reference and redo every computation yourself. An equivalent answer (other order, other notation, unsimplified form, another valid method) is correct. Decide the verdict there.\n2. After </check>, first line: exactly one of these words: CORRECT, PARTIAL or WRONG.\n3. Then, in at most 8 lines: what is right, the main mistake (if any) and the corrected working step by step.\nRules: never say a step is wrong and then say it is right; the text must agree with the verdict and with your check. If you cannot read a part, say so instead of guessing. Maths in LaTeX between $...$. Use **bold** for emphasis. Be direct, no empty praise.",
   "gradeWords": {
    "ok": "CORRECT",
    "part": "PARTIAL",
@@ -1478,7 +1486,8 @@
    "unanswered": "no answer",
    "overall": "{done} of {total} tests done · average {avg}",
    "noAvg": "–",
-   "last": "Last: {p}% ({d})"
+   "last": "Last: {p}% ({d})",
+   "resume": "Resume"
   },
   "methods": {
    "eyebrow": "Method",
@@ -1585,6 +1594,9 @@
    "pin": "Dock on the right",
    "float": "Undock",
    "move": "Drag to move; drop on the right to dock"
-  }
+  },
+  "gradePrev": "Previous correction (of an earlier version of this answer: \"{pans}\"), verdict {pv}:\n{prev}\n\nThis is a new version (new text or a new photo/document). Update that correction instead of starting over: first say, in one line, what is now fixed and what is still wrong, then the rest. The verdict is for this new version.",
+  "regrading": "Updating the correction…",
+  "gradedAt": "graded {d}"
  }
 }
