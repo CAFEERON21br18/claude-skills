@@ -1,3 +1,4 @@
 .cache/
 example/out/
 __pycache__/
+example-methods/out/

@@ -82,19 +82,7 @@ def validate(pack, topics, plan):
             size = sum(len(str(x['text'])) for x in src)
             if size > SOURCE_MAX:
                 fail(f'topic {n}: the course passages ("source") have {size} characters; keep the most useful ones, at most {SOURCE_MAX}')
-        for where, blocks in (('resumo', tp.get('resumo', [])), ('lesson', tp.get('lesson', []))):
-            for b in blocks:
-                if b.get('kind', 'p') not in BLOCK_KINDS:
-                    fail(f'topic {n}: unknown block kind {b.get("kind")}')
-                validate_block(b, n, where)
-        if tp.get('resumo'):
-            w = sum(words(b.get('body')) + words(b.get('explain')) for b in tp['resumo'])
-            if w < MIN_WORDS['resumo']:
-                fail(f'topic {n}: the Resumo explanation has {w} words; write at least {MIN_WORDS["resumo"]} (explain every notion, see SKILL.md › Explanations)')
-        if tp.get('lesson'):
-            w = sum(words(b.get('body')) + words(b.get('explain')) for b in tp['lesson'])
-            if w < MIN_WORDS['lesson'] or not any(b.get('kind', 'p') == 'p' for b in tp['lesson']):
-                fail(f'topic {n}: the Revisão lesson needs at least one explanation paragraph and {MIN_WORDS["lesson"]} words (has {w})')
+        validate_explanations(tp, n)
         for x in tp.get('examples', []) + ([tp['worked']] if tp.get('worked') else []):
             validate_solution(x, f'topic {n}: example "{x.get("title", "?")}"')
         for e in tp.get('exercises', []):
@@ -107,18 +95,73 @@ def validate(pack, topics, plan):
         fail('features.plan is on but plan.json is missing (run plan.py)')
 
 # ---- content quality gate (points that make a page understandable, not just short)
-BLOCK_KINDS = ('p', 'def', 'thm', 'formula', 'method', 'trap', 'bookerr', 'note')
-EXPLAIN_KINDS = {'resumo': ('def', 'thm', 'formula', 'method'), 'lesson': ('def', 'thm', 'formula')}
-MIN_WORDS = {'resumo': 180, 'lesson': 70, 'explain': 12, 'method': 8, 'why': 3, 'mcqwhy': 6}
+BLOCK_KINDS = ('concept', 'trap', 'bookerr', 'note')   # kit 7: every explanation is a concept (intro → rules → one application per rule)
+OLD_KINDS = ('p', 'def', 'thm', 'formula', 'method')     # kit ≤ 6 blocks: rewrite them as concept rules
+MIN_WORDS = {'resumo': 180, 'lesson': 70, 'intro': 20, 'explain': 12, 'method': 8, 'why': 3, 'mcqwhy': 6}
+MAX_RULES = 8
 
 def words(s):
     """Word count; every $…$ formula counts as two words (it carries content)."""
     s = re.sub(r'\$\$.+?\$\$|\$[^$]+\$', ' F F ', str(s or ''), flags=re.S)
     return len(re.findall(r'[\w’\'-]+', s))
 
-def validate_block(b, n, where):
-    if b.get('kind', 'p') in EXPLAIN_KINDS[where] and words(b.get('explain')) < MIN_WORDS['explain']:
-        fail(f'topic {n} ({where}): block "{b.get("title", b.get("kind"))}" needs "explain": what it means in plain words, why it is true or useful, when to use it (≥ {MIN_WORDS["explain"]} words)')
+def concept_words(b):
+    if b.get('kind') != 'concept':
+        return words(b.get('body'))
+    w = words(b.get('title')) + words(b.get('intro')) + sum(words(t) for t in b.get('traps', []))
+    for r in b.get('rules', []):
+        x = r.get('example') or {}
+        w += words(r.get('rule')) + words(r.get('explain')) + words(r.get('when')) + words(x.get('q')) + words(x.get('answer'))
+        w += sum(words(s.get('do')) + words(s.get('why')) for s in x.get('steps', []))
+    return w
+
+def validate_concept(b, n, where):
+    t = b.get('title') or '?'
+    w = f'topic {n} ({where}): concept "{t}"'
+    if not str(b.get('title', '')).strip():
+        fail(f'topic {n} ({where}): a concept needs a "title" (the name of the notion, e.g. "Le déterminant")')
+    if words(b.get('intro')) < MIN_WORDS['intro']:
+        fail(f'{w} needs "intro": what the notion is and what it is for, in plain words, before any rule (≥ {MIN_WORDS["intro"]} words)')
+    rules = b.get('rules') or []
+    if not 1 <= len(rules) <= MAX_RULES:
+        fail(f'{w} needs 1 to {MAX_RULES} "rules" (split a bigger notion into two concepts)')
+    for i, r in enumerate(rules, 1):
+        if not str(r.get('name', '')).strip() or not str(r.get('rule', '')).strip():
+            fail(f'{w}, rule {i}: needs "name" (short, e.g. "Règle de Sarrus") and "rule" (the statement or formula)')
+        if words(r.get('explain')) < MIN_WORDS['explain']:
+            fail(f'{w}, rule {i} "{r.get("name")}": needs "explain": what it means in plain words and why it works (≥ {MIN_WORDS["explain"]} words)')
+        x = r.get('example')
+        if not isinstance(x, dict) or not str(x.get('q', '')).strip() or not str(x.get('answer', '')).strip():
+            fail(f'{w}, rule {i} "{r.get("name")}": needs "example" {{"q", "steps", "answer"}}: a short exercise that applies this rule')
+        validate_steps(x.get('steps'), f'{w}, rule {i} example', minimum=1)
+    if not all(isinstance(x, str) and x.strip() for x in b.get('traps', [])):
+        fail(f'{w}: "traps" must be a list of sentences')
+
+def validate_explanations(tp, n):
+    """Resumo and Revisão lesson: concepts only (plus traps, book errors, notes). The lesson may be "resumo" (same concepts)."""
+    lesson = tp.get('lesson')
+    for where, blocks in (('resumo', tp.get('resumo')), ('lesson', lesson)):
+        if blocks is None or (where == 'lesson' and blocks == 'resumo'):
+            continue
+        if not isinstance(blocks, list):
+            fail(f'topic {n}: "{where}" must be a list of blocks' + (' or the string "resumo"' if where == 'lesson' else ''))
+        for b in blocks:
+            k = b.get('kind', 'p')
+            if k in OLD_KINDS:
+                fail(f'topic {n} ({where}): block kind "{k}" ("{b.get("title", "")}") is from kit 6. Since kit 7 every explanation is a "concept": intro, then the rules one by one, then one application per rule (see SCHEMA.md › Concepts)')
+            if k not in BLOCK_KINDS:
+                fail(f'topic {n}: unknown block kind {k}')
+            if k == 'concept':
+                validate_concept(b, n, where)
+            elif not str(b.get('body', '')).strip():
+                fail(f'topic {n} ({where}): {k} block has no "body"')
+        if blocks and not any(b.get('kind') == 'concept' for b in blocks):
+            fail(f'topic {n} ({where}): needs at least one concept')
+        w = sum(concept_words(b) for b in blocks)
+        if blocks and w < MIN_WORDS[where]:
+            fail(f'topic {n}: the {"Resumo" if where == "resumo" else "Revisão lesson"} has {w} words; write at least {MIN_WORDS[where]} (explain every notion, see SKILL.md › Explanations)')
+    if lesson == 'resumo' and not tp.get('resumo'):
+        fail(f'topic {n}: "lesson": "resumo" needs a Resumo')
 
 def validate_steps(steps, where, minimum=2):
     if len(steps or []) < minimum:
@@ -489,8 +532,48 @@ def origin_label(x, S):
         return f"{o} · {S['origin']['reconstructed']}"
     return o
 
-def block_html(b, i, n, key_prefix, label_prefix, cx, pack, S):
+ICON_WARN = '<svg class="ic" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path d="M8.6 2.9a1.6 1.6 0 0 1 2.8 0l7 12.3A1.6 1.6 0 0 1 17 17.6H3a1.6 1.6 0 0 1-1.4-2.4zM10 7a1 1 0 0 0-1 1v3.6a1 1 0 0 0 2 0V8a1 1 0 0 0-1-1zm0 7.2a1.1 1.1 0 1 0 0 2.2 1.1 1.1 0 0 0 0-2.2z"/></svg>'
+ICON_OK = '<svg class="ic" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path d="M10 1.5a8.5 8.5 0 1 1 0 17 8.5 8.5 0 0 1 0-17zm3.9 5.4a1 1 0 0 0-1.4.1L9 11.1 7.4 9.5A1 1 0 0 0 6 10.9l2.4 2.4a1 1 0 0 0 1.5-.1l4.1-4.9a1 1 0 0 0-.1-1.4z"/></svg>'
+
+def concept_html(b, i, n, key_prefix, label_prefix, cx, pack, S, fold_apply=False):
+    """Kit 7 explanation: 1. what it is  2. the rules one by one  3. one short application per rule  (+ traps)."""
+    C = S['concept']
+    k = f'{key_prefix}{n}-b{i}'
+    lbl = f'{label_prefix} {n} · {b["title"]}'
+    rules = b['rules']
+    pb = plot_btn(b.get('plot'), pack, S)
+    head = (f'<header class="chd"><span class="eyebrow">{C["eyebrow"]}</span><h3>{inline(b["title"], cx)}</h3></header>'
+            f'<section class="csec cwhat"><h4>{C["what"]}</h4><div class="prose callout{mtx(b["intro"])}">{md(b["intro"], cx)}</div>'
+            + (f'<div class="xact">{pb}</div>' if pb else '') + '</section>')
+    lis = []
+    for j, r in enumerate(rules, 1):
+        when = f'<p class="rwhen{mtx(r["when"])}"><b>{C["when"]}</b> {inline(r["when"], cx)}</p>' if r.get('when') else ''
+        lis.append(f'<li class="rule" id="{k}-r{j}"><div class="rhead"><span class="rnum mono" aria-hidden="true">{j}</span><h5>{inline(r["name"], cx)}</h5></div>{when}'
+                   f'<div class="rbox prose{mtx(r["rule"])}">{md(r["rule"], cx)}</div>'
+                   f'<div class="rplain{mtx(r["explain"])}"><b>{C["inWords"]}</b> {md(r["explain"], cx)}</div></li>')
+    rules_h = f'<section class="csec crules"><h4>{C["rules"]}</h4><ol class="rlist">{"".join(lis)}</ol></section>'
+    apps = []
+    for j, r in enumerate(rules, 1):
+        x = r['example']
+        st = ''.join(f'<li><div class="sdo{mtx(s.get("do"))}">{md(s.get("do", ""), cx)}</div>'
+                     + (f'<div class="swhy">{md(s["why"], cx)}</div>' if s.get('why') else '') + '</li>' for s in x.get('steps', []))
+        apps.append(f'<div class="app"><a class="atag" href="#{k}-r{j}" title="{a(C["goRule"])}"><span class="rnum mono" aria-hidden="true">{j}</span>{C["rule"]} {j} · {inline(r["name"], cx)}</a>'
+                    f'<div class="aq prose{mtx(x["q"])}">{md(x["q"], cx)}</div><ol class="asteps">{st}</ol>'
+                    f'<div class="ares{mtx(x["answer"])}">{ICON_OK}<b>{C["result"]}</b> <span>{md(x["answer"], cx)}</span></div></div>')
+    if fold_apply:
+        apply_h = (f'<section class="csec capply"><details class="cfold"><summary><h4>{C["apply"]}</h4><span class="hint">{C["showApply"].format(n=len(rules))}</span>{CHEV_DOWN}</summary>'
+                   f'<div class="alist">{"".join(apps)}</div></details></section>')
+    else:
+        apply_h = f'<section class="csec capply"><h4>{C["apply"]}</h4><div class="alist">{"".join(apps)}</div></section>'
+    traps = b.get('traps') or []
+    traps_h = (f'<section class="csec ctraps"><h4>{ICON_WARN}{C["traps"]}</h4><ul>' + ''.join(f'<li class="{mtx(t).strip()}">{md(t, cx)}</li>' for t in traps) + '</ul></section>') if traps else ''
+    return (f'<article class="concept blk fblk" id="{k}" data-note="{k}" data-topic="{n}" data-label="{a(lbl)}"><span class="nicon">{askb(S)}</span>'
+            + head + rules_h + apply_h + traps_h + '<div class="nslot"></div></article>')
+
+def block_html(b, i, n, key_prefix, label_prefix, cx, pack, S, fold_apply=False):
     kind = b.get('kind', 'p')
+    if kind == 'concept':
+        return concept_html(b, i, n, key_prefix, label_prefix, cx, pack, S, fold_apply)
     k = f'{key_prefix}{n}-b{i}'
     title = b.get('title') or (S['kind'].get(kind, '') if kind != 'p' else '')
     lbl = f'{label_prefix} {n} · {title or S["kind"]["note"] + " " + str(i)}'
@@ -634,7 +717,9 @@ def page_revisao(pack, topics, S, cx):
     secs = []
     for t in pack['topics']:
         n = t['n']; tp = topics[n]
-        blocks = ''.join(block_html(b, i + 1, n, 'ch', S['page']['revisao'], cx, pack, S) for i, b in enumerate(tp.get('lesson', [])))
+        lesson = tp.get('lesson') or []
+        same = lesson == 'resumo'   # the Revisão repeats the Resumo concepts, applications folded so the exercises come quickly
+        blocks = ''.join(block_html(b, i + 1, n, 'ch', S['page']['revisao'], cx, pack, S, fold_apply=same) for i, b in enumerate(tp.get('resumo', []) if same else lesson))
         w = tp.get('worked')
         wk = f'<h3 class="exh fblk">{S["workedExample"]}</h3><div class="xs">{example_html(w, n, 0, f"ch{n}-x0", cx, pack, S, open_=True)}</div>' if w else ''
         exs = MTH.sort_graded(pack, tp.get('exercises', []))

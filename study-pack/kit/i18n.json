@@ -543,7 +543,20 @@
   "gradePrev": "Correção anterior (de uma versão anterior desta resposta: \"{pans}\"), veredicto {pv}:\n{prev}\n\nEsta é uma nova versão (texto novo ou nova foto/documento). Atualiza essa correção em vez de começar do zero: diz primeiro, numa linha, o que ficou corrigido e o que continua errado, depois o resto. O veredicto é o desta nova versão.",
   "regrading": "A atualizar a correção…",
   "gradedAt": "corrigido a {d}",
-  "gradeCourse": "Excertos dos documentos do curso sobre este tema (aceita os métodos e a notação que aqui estão, mesmo que sejam diferentes da resolução de referência):\n\"\"\"{text}\"\"\""
+  "gradeCourse": "Excertos dos documentos do curso sobre este tema (aceita os métodos e a notação que aqui estão, mesmo que sejam diferentes da resolução de referência):\n\"\"\"{text}\"\"\"",
+  "concept": {
+   "eyebrow": "Noção",
+   "what": "O que é?",
+   "rules": "As regras",
+   "apply": "Na prática",
+   "when": "Quando",
+   "inWords": "Em palavras simples",
+   "rule": "Regra",
+   "result": "Resultado",
+   "traps": "A evitar",
+   "showApply": "Ver as aplicações ({n})",
+   "goRule": "Rever a regra"
+  }
  },
  "fr": {
   "locale": "fr-FR",
@@ -1090,7 +1103,20 @@
   "gradePrev": "Correction précédente (d'une version antérieure de cette réponse : « {pans} »), verdict {pv} :\n{prev}\n\nCeci est une nouvelle version (nouveau texte ou nouvelle photo/document). Mets cette correction à jour au lieu de repartir de zéro : dis d'abord, en une ligne, ce qui est maintenant corrigé et ce qui reste faux, puis le reste. Le verdict est celui de cette nouvelle version.",
   "regrading": "Mise à jour de la correction…",
   "gradedAt": "corrigé le {d}",
-  "gradeCourse": "Extraits des documents de cours sur ce thème (accepte les méthodes et la notation qui y sont, même si elles diffèrent de la résolution de référence) :\n\"\"\"{text}\"\"\""
+  "gradeCourse": "Extraits des documents de cours sur ce thème (accepte les méthodes et la notation qui y sont, même si elles diffèrent de la résolution de référence) :\n\"\"\"{text}\"\"\"",
+  "concept": {
+   "eyebrow": "Notion",
+   "what": "C'est quoi ?",
+   "rules": "Les règles",
+   "apply": "En pratique",
+   "when": "Quand",
+   "inWords": "En mots simples",
+   "rule": "Règle",
+   "result": "Résultat",
+   "traps": "À éviter",
+   "showApply": "Voir les applications ({n})",
+   "goRule": "Revoir la règle"
+  }
  },
  "en": {
   "locale": "en-GB",
@@ -1636,6 +1662,19 @@
   "gradePrev": "Previous correction (of an earlier version of this answer: \"{pans}\"), verdict {pv}:\n{prev}\n\nThis is a new version (new text or a new photo/document). Update that correction instead of starting over: first say, in one line, what is now fixed and what is still wrong, then the rest. The verdict is for this new version.",
   "regrading": "Updating the correction…",
   "gradedAt": "graded {d}",
-  "gradeCourse": "Passages from the course documents on this topic (accept the methods and notation found here, even when they differ from the reference solution):\n\"\"\"{text}\"\"\""
+  "gradeCourse": "Passages from the course documents on this topic (accept the methods and notation found here, even when they differ from the reference solution):\n\"\"\"{text}\"\"\"",
+  "concept": {
+   "eyebrow": "Concept",
+   "what": "What is it?",
+   "rules": "The rules",
+   "apply": "In practice",
+   "when": "When",
+   "inWords": "In plain words",
+   "rule": "Rule",
+   "result": "Result",
+   "traps": "Watch out",
+   "showApply": "See the applications ({n})",
+   "goRule": "Back to the rule"
+  }
  }
 }

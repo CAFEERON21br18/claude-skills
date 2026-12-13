@@ -6,20 +6,102 @@
  ],
  "resumo": [
   {
-   "kind": "p",
-   "body": "Uma matriz é uma tabela de números; serve para escrever sistemas de equações de forma compacta e para os resolver sempre pelo mesmo método. O **método de Gauss** transforma a matriz do sistema numa matriz em escada usando só operações que não mudam as soluções: trocar linhas, multiplicar uma linha por um número não nulo e somar a uma linha um múltiplo de outra. No fim, a matriz em escada mostra logo se o sistema tem uma, nenhuma ou infinitas soluções."
+   "kind": "concept",
+   "title": "Método de Gauss",
+   "intro": "Uma matriz é uma tabela de números; serve para escrever um sistema de equações de forma compacta. O **método de Gauss** põe a matriz do sistema em escada sem mudar as soluções, e a escada mostra logo se há uma, nenhuma ou infinitas soluções.",
+   "rules": [
+    {
+     "name": "Forma em escada",
+     "rule": "Nenhuma linha nula acima de uma não nula; cada **pivô** (primeiro número não nulo da linha) fica à direita do pivô da linha de cima.",
+     "explain": "Os pivôs descem como degraus para a direita. É esta forma que permite resolver o sistema de baixo para cima, uma incógnita de cada vez.",
+     "example": {
+      "q": "A matriz $\\begin{bmatrix}1&2\\\\0&0\\\\0&3\\end{bmatrix}$ está em escada?",
+      "steps": [
+       {
+        "do": "A linha 2 é nula e a linha 3 não.",
+        "why": "Uma linha nula tem de ficar abaixo das não nulas."
+       }
+      ],
+      "answer": "Não: troca-se $L_2\\leftrightarrow L_3$ para a pôr em escada."
+     }
+    },
+    {
+     "name": "Operações elementares",
+     "rule": "Trocar duas linhas; multiplicar uma linha por um número $\\ne0$; somar a uma linha um múltiplo de outra.",
+     "explain": "São as únicas operações que não mudam as soluções do sistema, porque cada uma pode ser desfeita.",
+     "example": {
+      "q": "Resolve $\\begin{cases}x+2y=5\\\\2x+3y=8\\end{cases}$.",
+      "steps": [
+       {
+        "do": "$\\left[\\begin{smallmatrix}1&2&|&5\\\\2&3&|&8\\end{smallmatrix}\\right]\\xrightarrow{L_2-2L_1}\\left[\\begin{smallmatrix}1&2&|&5\\\\0&-1&|&-2\\end{smallmatrix}\\right]$",
+        "why": "Anula-se o número abaixo do primeiro pivô."
+       },
+       {
+        "do": "$-y=-2\\Rightarrow y=2$, depois $x=5-4=1$.",
+        "why": "Lê-se a escada de baixo para cima."
+       }
+      ],
+      "answer": "$(x,y)=(1,2)$"
+     }
+    },
+    {
+     "name": "Ler as soluções",
+     "rule": "Uma linha $0\\cdots0\\,|\\,c$ com $c\\ne0$: impossível. Menos pivôs do que incógnitas: infinitas soluções. Senão: solução única.",
+     "explain": "A linha $0=c$ é uma contradição; cada incógnita sem pivô fica livre e dá infinitas soluções.",
+     "example": {
+      "q": "Classifica o sistema de matriz $\\left[\\begin{smallmatrix}1&1&|&2\\\\0&0&|&3\\end{smallmatrix}\\right]$.",
+      "steps": [
+       {
+        "do": "A linha 2 diz $0=3$.",
+        "why": "É uma linha $0\\cdots0\\,|\\,c$ com $c\\ne0$."
+       }
+      ],
+      "answer": "Sistema impossível"
+     }
+    }
+   ]
   },
   {
-   "kind": "def",
-   "title": "Matriz em escada",
-   "body": "Nenhuma linha nula acima de uma não nula; cada pivô fica à direita do pivô da linha de cima. Ex.: $\\begin{bmatrix}1&2&3\\\\0&1&4\\\\0&0&1\\end{bmatrix}$",
-   "explain": "O **pivô** é o primeiro número não nulo de cada linha. Em escada, os pivôs descem como degraus para a direita; é essa forma que permite resolver o sistema de baixo para cima, uma incógnita de cada vez."
-  },
-  {
-   "kind": "thm",
-   "title": "Inversa 2×2",
-   "body": "$$\\begin{pmatrix}a&b\\\\c&d\\end{pmatrix}^{-1}=\\frac1{ad-bc}\\begin{pmatrix}d&-b\\\\-c&a\\end{pmatrix}$$ se $ad-bc\\ne0$. Usa o módulo de [[1]].",
-   "explain": "Troca-se a posição de $a$ e $d$, muda-se o sinal de $b$ e $c$ e divide-se tudo pelo determinante $ad-bc$. Se o determinante é zero, a matriz não tem inversa: o sistema correspondente não tem solução única."
+   "kind": "concept",
+   "title": "Inversa de uma matriz 2×2",
+   "intro": "A **inversa** de uma matriz $A$ é a matriz $A^{-1}$ tal que $AA^{-1}=I$. Para matrizes $2\\times2$ há uma fórmula direta, e o número $ad-bc$ (o determinante) diz se a inversa existe.",
+   "rules": [
+    {
+     "name": "Fórmula da inversa",
+     "rule": "$$\\begin{pmatrix}a&b\\\\c&d\\end{pmatrix}^{-1}=\\frac1{ad-bc}\\begin{pmatrix}d&-b\\\\-c&a\\end{pmatrix}$$",
+     "explain": "Troca-se a posição de $a$ e $d$, muda-se o sinal de $b$ e $c$ e divide-se tudo pelo determinante $ad-bc$.",
+     "example": {
+      "q": "Calcula a inversa de $A=\\begin{pmatrix}2&1\\\\5&3\\end{pmatrix}$.",
+      "steps": [
+       {
+        "do": "$ad-bc=6-5=1$",
+        "why": "Primeiro o determinante, para saber se a inversa existe."
+       },
+       {
+        "do": "$A^{-1}=\\begin{pmatrix}3&-1\\\\-5&2\\end{pmatrix}$",
+        "why": "Fórmula, dividindo por $1$."
+       }
+      ],
+      "answer": "$A^{-1}=\\begin{pmatrix}3&-1\\\\-5&2\\end{pmatrix}$"
+     },
+     "when": "$ad-bc\\ne0$"
+    },
+    {
+     "name": "Determinante nulo",
+     "rule": "Se $ad-bc=0$, a matriz não tem inversa.",
+     "explain": "Dividir por zero é impossível: o sistema correspondente não tem solução única. Liga com o módulo de [[1]] quando o determinante depende de um parâmetro.",
+     "example": {
+      "q": "$\\begin{pmatrix}2&4\\\\1&2\\end{pmatrix}$ tem inversa?",
+      "steps": [
+       {
+        "do": "$ad-bc=4-4=0$",
+        "why": "Calcula-se o determinante."
+       }
+      ],
+      "answer": "Não tem inversa"
+     }
+    }
+   ]
   }
  ],
  "examples": [
@@ -78,14 +160,26 @@
  ],
  "lesson": [
   {
-   "kind": "p",
-   "body": "Para resolver um sistema pelo método de Gauss, escreve-se a matriz aumentada e põe-se em **escada** com operações de linha que não mudam as soluções. Depois lê-se a escada de baixo para cima: cada pivô dá uma incógnita, e uma linha do tipo $0\\cdots0\\,|\\,c$ com $c\\ne0$ quer dizer que o sistema é impossível."
-  },
-  {
-   "kind": "def",
-   "title": "Escada",
-   "body": "Pivôs em escada; linhas nulas no fim.",
-   "explain": "Cada pivô fica mais à direita do que o de cima, como degraus; as linhas só de zeros ficam todas em baixo."
+   "kind": "concept",
+   "title": "Resolver por Gauss",
+   "intro": "Para resolver um sistema escreve-se a matriz aumentada e põe-se em escada com operações de linha que não mudam as soluções. Depois lê-se a escada de baixo para cima.",
+   "rules": [
+    {
+     "name": "Forma em escada",
+     "rule": "Nenhuma linha nula acima de uma não nula; cada **pivô** (primeiro número não nulo da linha) fica à direita do pivô da linha de cima.",
+     "explain": "Os pivôs descem como degraus para a direita. É esta forma que permite resolver o sistema de baixo para cima, uma incógnita de cada vez.",
+     "example": {
+      "q": "A matriz $\\begin{bmatrix}1&2\\\\0&0\\\\0&3\\end{bmatrix}$ está em escada?",
+      "steps": [
+       {
+        "do": "A linha 2 é nula e a linha 3 não.",
+        "why": "Uma linha nula tem de ficar abaixo das não nulas."
+       }
+      ],
+      "answer": "Não: troca-se $L_2\\leftrightarrow L_3$ para a pôr em escada."
+     }
+    }
+   ]
   }
  ],
  "exercises": [
