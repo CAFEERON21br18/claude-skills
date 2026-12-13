@@ -468,3 +468,60 @@ html.dock-drag,html.dock-drag *{cursor:grabbing!important;user-select:none}
 html.dock-on .drawer{right:var(--dockw)}
 html.dock-on .ptoast{left:calc((100% - var(--dockw)) / 2)}
 .err .ecode{opacity:.6;font-size:.85em}
+
+/* ---------- kit 7: concepts (what it is → the rules → one application per rule), after the App design guidelines:
+   cards radius 24 with no border or shadow, one type scale, grouped list with inset hairlines, formulas on a quiet fill,
+   tint only on things you can tap, never colour alone (icon + word). ---------- */
+.concept{--fill:color-mix(in srgb,var(--ink) 5%,var(--surface));background:var(--surface);border-radius:24px;padding:24px 24px 20px;display:flex;flex-direction:column;gap:24px;scroll-margin-top:var(--toph,150px)}
+.concept.blk{padding-right:64px}
+.concept.blk>.nicon{top:16px;right:14px}
+.chd{display:flex;flex-direction:column;gap:4px}
+.chd .eyebrow{color:var(--muted)}
+.chd h3{font-size:22px;line-height:28px;font-weight:700}
+.csec{display:flex;flex-direction:column;gap:12px}
+.csec h4{font-size:20px;line-height:25px;font-weight:600;color:var(--ink);display:flex;align-items:center;gap:8px}
+.concept .callout{font-size:17px;line-height:1.6}
+.rlist{list-style:none;margin:0;padding:0;background:var(--fill);border-radius:16px;overflow:hidden}
+.rule{padding:16px;display:flex;flex-direction:column;gap:10px;position:relative;scroll-margin-top:var(--toph,150px)}
+.rule+.rule::before{content:"";position:absolute;top:0;left:56px;right:0;border-top:1px solid var(--line)}
+.rhead{display:flex;align-items:center;gap:12px}
+.rhead h5{font-size:17px;line-height:22px;font-weight:600;margin:0}
+.rnum{flex:none;width:28px;height:28px;border-radius:999px;display:inline-grid;place-items:center;background:var(--ink);color:var(--surface);font-size:14px;font-weight:700;line-height:1}
+.rwhen,.rplain{font-size:16px;line-height:1.55;padding-left:40px}
+.rwhen b,.rplain>b{font-weight:600;color:var(--muted);margin-right:4px}
+.rplain{display:flex;flex-direction:column;gap:4px}
+.rplain p{display:inline}
+.rbox{margin-left:40px;background:var(--surface);border-radius:12px;padding:12px 14px;font-size:17px}
+.alist{display:flex;flex-direction:column;gap:12px}
+.app{background:var(--fill);border-radius:16px;padding:16px;display:flex;flex-direction:column;gap:12px}
+.atag{align-self:flex-start;display:inline-flex;align-items:center;gap:8px;font-size:15px;font-weight:600;color:var(--accent2);text-decoration:none;border-radius:999px;padding:2px 12px 2px 2px;background:var(--surface)}
+.atag:hover{text-decoration:underline}
+.atag .rnum{width:24px;height:24px;font-size:13px}
+.aq{font-size:17px}
+.asteps{margin:0;padding-left:26px;display:flex;flex-direction:column;gap:8px;font-size:16px}
+.asteps li::marker{color:var(--muted);font-family:var(--f-mono);font-weight:600}
+.asteps .swhy{font-size:15px}
+.ares{display:flex;align-items:flex-start;gap:8px;flex-wrap:wrap;background:var(--surface);border-radius:12px;padding:10px 14px}
+.ares b{color:var(--ok);font-weight:600}
+.ares>span{flex:1;min-width:12ch}
+.ic{width:20px;height:20px;flex:none}
+.ares .ic{color:var(--ok);margin-top:3px}
+.ctraps{background:var(--trap-soft);border-radius:16px;padding:16px}
+.ctraps h4{color:var(--trap);font-size:17px;line-height:22px}
+.ctraps ul{margin:0;padding-left:22px;display:flex;flex-direction:column;gap:6px;font-size:16px}
+.cfold summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:12px;flex-wrap:wrap;min-height:44px}
+.cfold summary::-webkit-details-marker{display:none}
+.cfold summary .hint{color:var(--accent2);font-size:15px;font-weight:600}
+.cfold summary svg{width:16px;height:16px;color:var(--accent2);transition:transform .25s}
+.cfold[open] summary svg{transform:rotate(180deg)}
+.cfold[open] summary{margin-bottom:12px}
+.lesson:has(.concept){gap:20px}
+@media (max-width:640px){
+  .concept{padding:20px 16px 16px;border-radius:20px;gap:20px}
+  .concept.blk{padding-right:16px}
+  .concept.blk>.nicon{top:12px;right:8px}
+  .chd{padding-right:44px}
+  .rwhen,.rplain{padding-left:0}
+  .rbox{margin-left:0}
+  .rule+.rule::before{left:16px}
+}

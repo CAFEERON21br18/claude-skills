@@ -5,7 +5,7 @@ description: Turns course material from Notion or uploaded files into a linked s
 
 # Study Pack
 
-*Skill for kit 6.1. Step 0 checks that it is still the latest version.*
+*Skill for kit 7. Step 0 checks that it is still the latest version.*
 
 Linked pages for one course (three always, three optional), always built by the **kit** (`kit/` in github.com/CAFEERON21br18/claude-skills, folder `study-pack/kit`):
 
@@ -54,7 +54,7 @@ In **one message**, in parallel:
 1. `rm -rf /tmp/sp && git clone --depth 1 https://github.com/CAFEERON21br18/claude-skills /tmp/sp && rm -rf ./kit && cp -r /tmp/sp/study-pack/kit ./kit && cat kit/VERSION`
 2. List the user's artifacts (`Artifact` list, scope "all", limit 200).
 
-**Always the latest version.** This SKILL.md goes with **kit 6.1**. If `kit/VERSION` prints a higher number, this copy of the skill is out of date: read `/tmp/sp/study-pack/SKILL.md` and follow it instead, and say once at the end that the installed skill should be re-uploaded. Never use a copy of the skill or of the kit from project files, memory or an earlier chat: only the fresh clone. Read `kit/SCHEMA.md` after the form, not before.
+**Always the latest version.** This SKILL.md goes with **kit 7**. If `kit/VERSION` prints a higher number, this copy of the skill is out of date: read `/tmp/sp/study-pack/SKILL.md` and follow it instead, and say once at the end that the installed skill should be re-uploaded. Never use a copy of the skill or of the kit from project files, memory or an earlier chat: only the fresh clone. Read `kit/SCHEMA.md` after the form, not before.
 
 **Existing pack?** In the list, look for "Sílabo/Syllabus/Programa — <Course>", "Resumo — <Course>", "Revisão/Revision — <Course>", "Testes tipo/Tests — <Course>", "Mapa/Map/Carte — <Course>", "Plano — <Course>" or close names. Pass the matches to the form (`--existing "Name|Name"`): the student picks "new" or "update" **in the form**, never in a separate question. No course named yet → no `--existing`.
 
@@ -96,13 +96,16 @@ Then:
 
 Every subagent writes only its own files (never `pack.json`) with a Python script (`json.dump`, never by hand) and checks every computation with sympy. Topic writers run `python3 kit/build.py pack --lint <their topics>` until it prints **LINT OK**, before returning. Each returns a report of at most 10 lines (topics done, the user's resolutions flagged as wrong, gaps in the material, facts added from outside it), never the content. Do not read their files back: `--lint` and `build.py` check them.
 
-**Explanations — someone who reads must understand.** Short is fine; unclear is not. For every notion (definition, theorem, rule, method):
-- Say what it means in everyday words, then the formal statement, then when and how you use it. The formal part goes in `body`, the plain-words part in `explain` ("Em palavras simples") — required on def / thm / formula (and method in the Resumo).
+**Explanations — someone who reads must understand quickly.** Short is fine; unclear is not. Every notion is a **concept** (SCHEMA.md › Concepts), always in this order, in the Resumo and in the Revisão:
+1. **What it is** (`intro`): a short introduction — what the notion is and what it is for — before any formula. E.g. "Le déterminant est un nombre calculé à partir d'une matrice carrée ; il dit si la matrice est inversible…".
+2. **The rules, one by one** (`rules`): each rule on its own, with a short name, when to use it, the statement, and "En mots simples" (what it means and why it works). Never a list of 6 rules in one box: one rule = one entry.
+3. **One application per rule** (`example` in each rule): a small exercise that uses only that rule, solved in short steps (`do` + `why`), with the result.
+4. Traps last (`traps`), one sentence each.
+Also:
 - Define every symbol and word the first time it appears. Never "é óbvio", "basta ver", "trivialmente", "como sabemos".
-- Give the reason, not only the rule: why it is true or why it works, in one or two sentences.
 - Link ideas: what this notion is needed for, what it comes from (recall links `[[n]]`).
-- One idea per sentence, ≤ ~20 words, concrete words. A list of formulas is never an explanation.
-- The Revisão lesson is shorter than the Resumo but must stand alone: an opening `p` paragraph that explains the topic, then cards each with `explain`.
+- One idea per sentence, ≤ ~20 words, concrete words, no filler and no "AI" phrasing ("Il est important de noter que…", "En résumé…", "Plongeons dans…").
+- The Revisão lesson uses the same concepts as the Resumo: write `"lesson": "resumo"` (the Revisão shows them with the applications folded), or, for a very long Resumo, a shorter list of concepts with the same titles and rules.
 - The kit refuses thin topics (see SCHEMA.md › Quality gate). The floors are a minimum, not the goal.
 
 **Complete corrections — exactly how you should have solved it.** Every exercise key, every Resumo example and the Revisão worked example:
@@ -121,9 +124,9 @@ Every node needs `label` (≤ 40 chars), `text` (one line), `ctx` (context), `wh
 
 **Sílabo** (`syllabus`): 2–6 bullets per topic, ≤ 12 words, noun phrases / rules / formulas, no sentences, no filler. Every exam-relevant rule, nothing invented.
 
-**Resumo** (`resumo` + `examples`): every definition, theorem, rule and method of the topic, explained completely (intuition → formal statement → when and how to use it), course notation; `def` / `thm` / `formula` / `method` / `trap` blocks. **≥ 3 solved examples** per topic, simple → exam level, different methods: the user's exercises with resolutions first, then course examples, then new ones. Every step has `do` + `why` (+ `trap` where students slip). Origin label: the real source, or `"new"` → "Novo". Never label an invented example with a course source. When an MCQ is reused as an example, keep only the solution steps: drop sentences about the options ("A troca…", "A opção B…", "C e D…").
+**Resumo** (`resumo` + `examples`): every definition, theorem, rule and method of the topic, explained as concepts (what it is → the rules one by one → one application per rule), course notation; `trap` / `bookerr` blocks beside them. **≥ 3 solved examples** per topic, simple → exam level, different methods: the user's exercises with resolutions first, then course examples, then new ones. Every step has `do` + `why` (+ `trap` where students slip). Origin label: the real source, or `"new"` → "Novo". Never label an invented example with a course source. When an MCQ is reused as an example, keep only the solution steps: drop sentences about the options ("A troca…", "A opção B…", "C e D…").
 
-**Revisão** (`lesson`, `worked`, `exercises`): short lesson blocks, one `worked` example, then the exercises.
+**Revisão** (`lesson`, `worked`, `exercises`): the same concepts as the Resumo (`"lesson": "resumo"`), one `worked` example, then the exercises.
 
 **Method parts** (only when `pack.methods` is set; shapes and minimums in `kit/SCHEMA.md` › Method parts). The pack adapts to how the student learns: every method listed gets its own part in **every topic** (`topics/<n>.json › parts`), and the build refuses a missing one. Write them from the same material, same notation, same correction rules (every exercise inside a part has a complete key). No flashcards, ever.
 - **Active recall**: closed-book questions on the core of the topic (what, why, when), short answers; `keys` = the 3–5 points a good "write everything you remember" page must contain.
@@ -171,7 +174,7 @@ The Plano adapts itself in the page (nothing to write, never edit the plan for i
 
 ## Update mode (the form said "Update: …")
 - Read every page of the pack in **one message**, in parallel: `Artifact` `action:"read"` **without `path`** (this is what lets you republish it later), and `read` with `path:"index.html"` saved to a file for `extract.py`. Do not page through a big result: `extract.py` reads the saved file. Only if a publish is later refused because a page was not read in full, read that page's saved file to the end and retry.
-- `python3 kit/extract.py pack <saved pages…>` rebuilds `pack/` (pack.json, topics, plan.json, map.json, tests.json) from kit pages. Then `python3 kit/build.py pack --lint`: rewrite (Step 3) only the topics it lists and the topics whose material is new or changed (Step 2); leave the others as they are. `extract.py` says when the pack was built with an older kit. Keep `slug`, `storage`, `urls`, topic numbers and exercise ids as they are. A topic without `source` (packs built before kit 6) gets its course passages from the sources in `pack.json` › `sources`, so the tutor and the grader know the course too.
+- `python3 kit/extract.py pack <saved pages…>` rebuilds `pack/` (pack.json, topics, plan.json, map.json, tests.json) from kit pages. Then `python3 kit/build.py pack --lint`: rewrite (Step 3) only the topics it lists and the topics whose material is new or changed (Step 2); leave the others as they are. `extract.py` says when the pack was built with an older kit. Keep `slug`, `storage`, `urls`, topic numbers and exercise ids as they are. A topic without `source` (packs built before kit 6) gets its course passages from the sources in `pack.json` › `sources`, so the tutor and the grader know the course too. A pack built before kit 7 has its explanations as loose cards: `--lint` lists every topic; rewrite only `resumo` and `lesson` as concepts (keep examples, exercises and parts as they are).
 - **Old pack (no kit data)**: infer the settings from the page (theme, font, language, features, count) and write `pack.json`. Copy its storage keys into `"storage"` so progress survives: the localStorage key (e.g. `cdi-revisao-v1`, `lp-revision-v2`) in `storage.ls.revisao`, the db document name (e.g. `revisao`, `lp-revision-v2`) in `storage.docs.revisao`, and the same for `plano` and the theme prefix.
 - Exercises: the same exercise (same sheet + number) keeps its id; new ones take the next numbers. Attempts on removed exercises show as "Exercício da versão anterior": say so at the end.
 - Plano kept: never move dated sessions (ticks are keyed by date + index); only update texts, counts and links. A plan rebuilt from scratch loses the old ticks: say so at the end.

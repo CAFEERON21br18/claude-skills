@@ -38,9 +38,9 @@
 {
  "n": 1,
  "syllabus": ["Axiomas de corpo e de ordem de $\\mathbb R$", "…"],          // 2–6 bullets, ≤ 12 words each
- "resumo":   [BLOCK, …],        // full explanation (Resumo)
+ "resumo":   [CONCEPT | BLOCK, …],   // full explanation (Resumo): one CONCEPT per notion
  "examples": [EXAMPLE, …],      // ≥ 3 (Resumo)
- "lesson":   [BLOCK, …],        // short lesson (Revisão)
+ "lesson":   "resumo" | [CONCEPT | BLOCK, …],   // Revisão lesson: "resumo" = the same concepts (applications folded)
  "worked":   EXAMPLE,           // one step-by-step example (Revisão)
  "exercises":[EXERCISE, …],     // Revisão
  "shortage": "Só há 2 exercícios teus neste tópico.",  // optional one-line notice
@@ -52,9 +52,28 @@
 ### Course passages (`source`)
 The tutor and the grader don't see the user's documents, only the pack. So each topic carries the passages of **the user's own sources** that matter for it: definitions, theorems, rules, methods and notation as the course writes them, worked examples the teacher gave, warnings. Copy them (lightly cleaned: LaTeX for maths, no page headers), don't rewrite them in your words. `ref` = where it is, short and recognisable ("Aula 3, p. 4", "Ficha 2, ex. 5", "Notion › CDI › Limites"). At most 12 000 characters per topic (the build refuses more): keep what a student would ask about. Nothing from outside the user's sources goes here.
 
-**BLOCK** `{"kind": "p|def|thm|formula|method|trap|bookerr|note", "title": "…", "body": "markdown", "explain": "markdown", "plot": "x^2-2"}`
-(`plot` optional: adds "Ver no gráfico" when the calculator is on. `bookerr` = red "Gralha no livro" box.)
-`explain` = **"Em palavras simples"**: what it means in everyday words, why it is true or useful, when you use it. Required (≥ 12 words) on `def`, `thm`, `formula`, `method` in the Resumo and on `def`, `thm`, `formula` in the Revisão lesson.
+### Concepts (kit 7)
+Every explanation in the Resumo and the Revisão lesson is a **CONCEPT**, always in the same order, so the two pages read the same way:
+1. **"C'est quoi ?"** — `intro`: what the notion is and what it is for, in plain words, before any formula (≥ 20 words).
+2. **"Les règles"** — `rules`: the rules one by one (1–8), numbered. Each rule = `name` (short: "Règle de Sarrus"), `when` (optional: when you use it), `rule` (the statement or formula), `explain` ("En mots simples": what it means and why it works, ≥ 12 words).
+3. **"En pratique"** — one short application **per rule**, in the same order (`example` inside each rule): `q`, `steps` [{`do`, `why`}] (≥ 1), `answer`. Small numbers, one rule at a time, so the student sees the rule work.
+4. **"À éviter"** — `traps` (optional): one sentence each.
+
+```json
+{"kind": "concept", "title": "Le déterminant", "plot": "x^2-2",
+ "intro": "Le déterminant est un nombre calculé à partir d'une matrice carrée…",
+ "rules": [{"name": "Matrice 2×2", "when": "matrice 2×2",
+            "rule": "$\\det\\begin{pmatrix}a&b\\\\c&d\\end{pmatrix}=ad-bc$",
+            "explain": "On multiplie la diagonale principale, puis on retire le produit de l'autre diagonale.",
+            "example": {"q": "Calcule $\\det\\begin{pmatrix}2&1\\\\5&3\\end{pmatrix}$.",
+                        "steps": [{"do": "$2\\cdot3-1\\cdot5$", "why": "Diagonale principale moins l'autre."}],
+                        "answer": "$1$"}}],
+ "traps": ["Sarrus ne marche que pour les matrices 3×3."]}
+```
+One concept = one notion (a definition with its properties, a theorem with its uses, a method with its cases). A big notion with more than 8 rules becomes two concepts. Since kit 7 the old blocks `p`, `def`, `thm`, `formula`, `method` are refused in `resumo` and `lesson`: their content becomes the intro and the rules of a concept.
+
+**BLOCK** `{"kind": "trap|bookerr|note", "title": "…", "body": "markdown"}` — beside the concepts: a trap common to the whole topic, `bookerr` = red "Gralha no livro" box, `note`.
+`plot` (on a concept, optional) adds "Ver no gráfico" when the calculator is on.
 
 **EXAMPLE** `{"title", "origin", "statement", "method", "steps": [STEP…], "answer", "check"?, "plot"?, "reconstructed"?: true}`
 `method` = **"Como abordar"** (required, ≥ 8 words): what in the statement tells you which method to use, and why. `check` = **"Verificação"** (optional, recommended): a quick test that the answer is right.
@@ -112,9 +131,11 @@ Check it without building: `python3 build.py PACK_DIR --lint` (all topics) or `-
 
 | What | Minimum |
 |---|---|
-| Resumo explanation of a topic (bodies + `explain`) | 180 words |
-| Revisão lesson of a topic | 70 words, with at least one `p` paragraph |
-| `explain` on def / thm / formula (/ method in the Resumo) | 12 words |
+| Resumo explanation of a topic (all concept text) | 180 words, at least one concept |
+| Revisão lesson of a topic (unless `"resumo"`) | 70 words, at least one concept |
+| concept `intro` | 20 words |
+| `explain` on every rule | 12 words |
+| application of every rule | `q`, ≥ 1 step with `do` + `why`, `answer` |
 | `method` on every example and every exercise key | 8 words |
 | steps per example / key | 2 (true/false: 1), each with `do` and a `why` of ≥ 3 words |
 | MCQ `why` lines | 6 words each |

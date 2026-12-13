@@ -7,32 +7,127 @@
  ],
  "resumo": [
   {
-   "kind": "p",
-   "body": "Em CDI-I os números reais não são construídos a partir das dízimas: são definidos pela **via axiomática**. Isto quer dizer que se aceita uma pequena lista de regras (os axiomas) e tudo o resto — as regras de cálculo que já usas desde o secundário, a regra dos sinais, as propriedades do módulo, o princípio de indução — é **provado** a partir delas. Na prática continuas a calcular como sempre; a diferença é que, numa prova, cada passo tem de ser justificado por um axioma ou por uma propriedade já demonstrada."
+   "kind": "concept",
+   "title": "Módulo de um número real",
+   "plot": "abs(x)",
+   "intro": "O **módulo** $|x|$ é a distância de $x$ a $0$ na reta real; por isso nunca é negativo. Do mesmo modo, $|x-a|$ é a distância entre $x$ e $a$. Serve para escrever condições do tipo «estar perto de» e aparece em quase todas as inequações e provas de CDI-I.",
+   "rules": [
+    {
+     "name": "Definição",
+     "rule": "$|x|=x$ se $x\\ge0$ e $|x|=-x$ se $x<0$.",
+     "explain": "Se o número já é positivo fica igual; se é negativo, troca-se o sinal para obter a distância, que é sempre positiva.",
+     "example": {
+      "q": "Calcula $|-3|$ e $|2-5|$.",
+      "steps": [
+       {
+        "do": "$|-3|=-(-3)=3$",
+        "why": "Como $-3<0$, usa-se o ramo $-x$."
+       },
+       {
+        "do": "$|2-5|=|-3|=3$",
+        "why": "Primeiro calcula-se o que está dentro do módulo."
+       }
+      ],
+      "answer": "$|-3|=3$ e $|2-5|=3$"
+     }
+    },
+    {
+     "name": "«Menor que» dá um intervalo",
+     "rule": "$|x|<a\\Leftrightarrow -a<x<a$",
+     "explain": "Estar a menos de $a$ do zero é estar entre $-a$ e $a$: as duas condições valem ao mesmo tempo («e»), por isso a solução é um só intervalo.",
+     "example": {
+      "q": "Resolve $|x-1|<2$.",
+      "steps": [
+       {
+        "do": "$-2<x-1<2$",
+        "why": "Regra «menor que» com $u=x-1$."
+       },
+       {
+        "do": "$-1<x<3$",
+        "why": "Soma-se $1$ aos três membros."
+       }
+      ],
+      "answer": "$x\\in\\,]-1,3[$"
+     },
+     "when": "o módulo está do lado «menor» da desigualdade"
+    },
+    {
+     "name": "«Maior que» dá dois pedaços",
+     "rule": "$|x|>a\\Leftrightarrow x>a\\ \\lor\\ x<-a$",
+     "explain": "Estar a mais de $a$ do zero é estar à direita de $a$ **ou** à esquerda de $-a$: são dois pedaços separados da reta.",
+     "example": {
+      "q": "Resolve $|x+2|>3$.",
+      "steps": [
+       {
+        "do": "$x+2>3$ ou $x+2<-3$",
+        "why": "Regra «maior que» com $u=x+2$."
+       },
+       {
+        "do": "$x>1$ ou $x<-5$",
+        "why": "Subtrai-se $2$ em cada ramo."
+       }
+      ],
+      "answer": "$x\\in\\,]-\\infty,-5[\\,\\cup\\,]1,+\\infty[$"
+     },
+     "when": "o módulo está do lado «maior» da desigualdade"
+    },
+    {
+     "name": "Desigualdade triangular",
+     "rule": "$\\big||x|-|y|\\big|\\le|x+y|\\le|x|+|y|$",
+     "explain": "Somar números com sinais diferentes pode «encolher» o resultado, mas nunca o torna maior do que a soma dos módulos.",
+     "example": {
+      "q": "Verifica a desigualdade com $x=3$ e $y=-5$.",
+      "steps": [
+       {
+        "do": "$|x+y|=|-2|=2$",
+        "why": "Calcula-se primeiro a soma."
+       },
+       {
+        "do": "$\\big|3-5\\big|=2\\le2\\le3+5=8$",
+        "why": "Comparam-se os três membros."
+       }
+      ],
+      "answer": "Verifica-se: $2\\le2\\le8$"
+     }
+    }
+   ],
+   "traps": [
+    "Multiplicar ou dividir uma desigualdade por um número **negativo** inverte o sinal: de $-2x<4$ vem $x>-2$, não $x<-2$."
+   ]
   },
   {
-   "kind": "def",
-   "title": "Módulo",
-   "body": "$|x|=x$ se $x\\ge0$ e $|x|=-x$ se $x<0$.",
-   "explain": "O módulo é a **distância** de $x$ a $0$ na reta real, por isso nunca é negativo. Do mesmo modo, $|x-a|$ é a distância entre $x$ e $a$. Pensar em distâncias torna as inequações com módulo quase visuais: $|x-1|<2$ são os pontos a menos de 2 unidades de 1.",
-   "plot": "abs(x)"
-  },
-  {
-   "kind": "formula",
-   "title": "Regras de ouro do módulo",
-   "body": "$$|x|<a\\Leftrightarrow -a<x<a\\qquad |x|>a\\Leftrightarrow x>a\\lor x<-a\\qquad \\big||x|-|y|\\big|\\le|x+y|\\le|x|+|y|$$",
-   "explain": "A primeira diz que estar a menos de $a$ do zero é estar entre $-a$ e $a$ (um intervalo, «e»). A segunda é o contrário: estar a mais de $a$ é estar à direita de $a$ **ou** à esquerda de $-a$ (dois pedaços, «ou»). A desigualdade triangular diz que somar números com sinais diferentes pode «encolher» o resultado, nunca aumentá-lo além da soma dos módulos."
-  },
-  {
-   "kind": "method",
-   "title": "Resolver uma inequação com vários módulos",
-   "body": "1. Encontrar os zeros do que está dentro de cada módulo.\n2. Partir a reta em intervalos por esses zeros.\n3. Em cada intervalo, tirar os módulos (o argumento ou o simétrico) e resolver.\n4. Intersectar cada solução com o seu intervalo e reunir tudo.",
-   "explain": "Num mesmo intervalo cada argumento tem sempre o mesmo sinal, por isso cada módulo é substituído por uma expressão sem módulo. O passo 4 é o que mais se esquece: uma solução só vale dentro do intervalo em que foi calculada."
-  },
-  {
-   "kind": "trap",
-   "title": "Armadilha 1",
-   "body": "Multiplicar ou dividir uma desigualdade por um número **negativo** inverte o sinal: de $-2x<4$ vem $x>-2$, não $x<-2$."
+   "kind": "concept",
+   "title": "Inequações com vários módulos",
+   "intro": "Quando há mais do que um módulo, nenhuma das regras simples serve diretamente. A ideia é partir a reta em intervalos onde cada argumento tem sempre o mesmo sinal: aí cada módulo vira uma expressão sem módulo.",
+   "rules": [
+    {
+     "name": "Método dos intervalos",
+     "rule": "1. Zeros de cada argumento.\n2. Partir a reta por esses zeros.\n3. Em cada intervalo tirar os módulos e resolver.\n4. Intersectar com o intervalo e reunir.",
+     "explain": "Dentro de um intervalo o sinal de cada argumento não muda, por isso sabe-se qual ramo da definição usar. O passo 4 é o que mais se esquece.",
+     "example": {
+      "q": "Resolve $|x|+|x-2|<4$.",
+      "steps": [
+       {
+        "do": "Zeros $0$ e $2$; intervalos $x<0$, $0\\le x\\le2$, $x>2$.",
+        "why": "Os argumentos mudam de sinal nos zeros."
+       },
+       {
+        "do": "$x<0$: $-2x+2<4\\Rightarrow x>-1$, logo $-1<x<0$.",
+        "why": "Os dois argumentos são negativos: troca-se o sinal de ambos."
+       },
+       {
+        "do": "$0\\le x\\le2$: $2<4$, sempre verdade, logo $[0,2]$.",
+        "why": "Só $x-2$ é negativo."
+       },
+       {
+        "do": "$x>2$: $2x-2<4\\Rightarrow x<3$, logo $2<x<3$.",
+        "why": "Os dois argumentos são positivos."
+       }
+      ],
+      "answer": "$x\\in\\,]-1,3[$"
+     }
+    }
+   ]
   },
   {
    "kind": "bookerr",
@@ -114,18 +209,7 @@
    "answer": "$[-3,-1]\\cup[1,3]$"
   }
  ],
- "lesson": [
-  {
-   "kind": "p",
-   "body": "O módulo mede uma **distância**: $|x|$ é a distância de $x$ a $0$ e $|x-a|$ a distância de $x$ a $a$. Quase todas as inequações com módulo resolvem-se com duas regras: «menor que» dá um intervalo, «maior que» dá dois pedaços. Revê também como se faz uma prova por indução e liga com [[2|as matrizes]]."
-  },
-  {
-   "kind": "formula",
-   "title": "Módulo",
-   "body": "$|x|<a\\Leftrightarrow -a<x<a$",
-   "explain": "Os pontos a menos de $a$ do zero são exatamente os que estão entre $-a$ e $a$; por isso a solução é um só intervalo."
-  }
- ],
+ "lesson": "resumo",
  "worked": {
   "title": "Inequação com módulo",
   "origin": "Ficha 1, ex. 2",
