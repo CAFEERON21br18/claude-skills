@@ -467,3 +467,4 @@ html.dock-drag,html.dock-drag *{cursor:grabbing!important;user-select:none}
 .attachin{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden}
 html.dock-on .drawer{right:var(--dockw)}
 html.dock-on .ptoast{left:calc((100% - var(--dockw)) / 2)}
+.err .ecode{opacity:.6;font-size:.85em}

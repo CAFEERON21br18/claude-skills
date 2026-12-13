@@ -86,7 +86,7 @@ async function grade(card,ex){
     const patch={ta:ta.value.slice(0,4000),v:r.v,txt:r.txt,ans:r.ans,t:r.t};
     if(r.v&&ex.classList.contains('free')){ ex.dataset.self=r.v==='ok'?'ok':'miss'; patch.s=ex.dataset.self; mark(ex,r.v==='ok'); }
     keep(card,ex,patch); if(r.v&&card.dataset.graded) score(card);
-  }catch(e){ if(prev) Grade.show(out,prev.v,prev.txt,prev.t); else out.innerHTML=''; out.insertAdjacentHTML('beforeend',`<p class="err">${T.gradeErr[e&&e.code]||T.gradeErr.other}</p>`); }
+  }catch(e){ if(prev) Grade.show(out,prev.v,prev.txt,prev.t); else out.innerHTML=''; out.insertAdjacentHTML('beforeend',`<p class="err">${T.gradeErr[e&&e.code]||T.gradeErr.other}${e&&e.code?` <span class="ecode">(${esc(e.code)})</span>`:''}</p>`); }
   finally{ g.disabled=false; }
 }
 async function initSample(){
