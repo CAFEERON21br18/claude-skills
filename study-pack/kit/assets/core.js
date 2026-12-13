@@ -888,9 +888,10 @@ const Course=(function(){
    so the new one is an update of it. */
 const Grade=(function(){
   const CUT=2400;
-  function prompt(ex,typed,hasImg,prev){
+  function prompt(ex,typed,hasImg,prev,plain){
     const os=$$('.opt',ex).map(o=>{const L=$('.L',o); return (L?L.textContent+') ':'')+readable($('.ot',o)||o).trim();});
     let p=tf(T.gradePrompt,{course:PACK.course,langName:T.langName,q:readable($('.q',ex))+(os.length?'\n'+os.join('\n'):''),key:readable($('.key',ex),'button,.self'),img:hasImg?T.imgNote:'',ans:typed||T.seeImage});
+    if(plain) return p;
     const src=Course.text(ex.dataset.topic||CUR_TOPIC||1,5000); if(src) p+='\n\n'+tf(T.gradeCourse,{text:src});
     if(prev&&prev.txt) p+='\n\n'+tf(T.gradePrev,{prev:prev.txt.slice(0,CUT),pv:T.verdict[prev.v||'none'],pans:(prev.ans||T.photoWord).slice(0,800)});
     return p;
@@ -914,7 +915,15 @@ const Grade=(function(){
     out.hidden=false; out.className='verdict'; out.innerHTML=`<span class="vt">${upd?T.regrading:T.thinking}</span>`;
     const opts={cache:false,modelTier:'complex',onText:({text})=>{ const r=visible(text); if(r!==null&&r.trim()) out.innerHTML=md(r); }};
     if(signal) opts.signal=signal; if(hasImg) opts.images=images;
-    const {text}=await sample(prompt(ex,typed,hasImg,prev),opts);
+    /* kit 6.1: if Claude declines (refused / empty / service error), ask once more, simpler: the bare correction
+       prompt (no course passages, no previous correction) on the default model. Never more than one retry. */
+    let text;
+    try{ ({text}=await sample(prompt(ex,typed,hasImg,prev),opts)); }
+    catch(e){
+      if(!e||!['refused','empty_completion','upstream_error','invalid_request'].includes(e.code)||(signal&&signal.aborted)) throw e;
+      out.innerHTML=`<span class="vt">${T.thinking}</span>`; opts.modelTier='default';
+      ({text}=await sample(prompt(ex,typed,hasImg,prev,true),opts));
+    }
     const r=parse(text)||{v:null,body:String(text||'').replace(/<\/?check>/g,'')}; const t=Date.now(); show(out,r.v,r.body,t);
     return {v:r.v,txt:r.body.slice(0,CUT),ans:(typed||T.photoWord).slice(0,800),t};
   }

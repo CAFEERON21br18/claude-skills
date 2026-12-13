@@ -103,7 +103,7 @@ $$('.freebox').forEach(box=>{
       keep(id,{ta:ta.value.slice(0,4000),v:g.v,txt:g.txt,ans:g.ans,t:g.t});
       if(g.v) record(id,g.v==='ok',g.ans); $('.redo',ex).hidden=false;
     }catch(e){
-      const msg=T.gradeErr[e&&e.code]||T.gradeErr.other;
+      const msg=(T.gradeErr[e&&e.code]||T.gradeErr.other)+(e&&e.code?` <span class="ecode">(${esc(e.code)})</span>`:'');
       if(prev) Grade.show(out,prev.v,prev.txt,prev.t); else out.innerHTML='';
       out.insertAdjacentHTML('beforeend',`<p class="err">${msg}</p>`);
       if(e&&(e.code==='not_granted'||e.code==='sampling_disabled')) $$('.grade').forEach(b=>b.hidden=true);

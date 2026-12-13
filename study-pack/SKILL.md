@@ -5,7 +5,7 @@ description: Turns course material from Notion or uploaded files into a linked s
 
 # Study Pack
 
-*Skill for kit 6. Step 0 checks that it is still the latest version.*
+*Skill for kit 6.1. Step 0 checks that it is still the latest version.*
 
 Linked pages for one course (three always, three optional), always built by the **kit** (`kit/` in github.com/CAFEERON21br18/claude-skills, folder `study-pack/kit`):
 
@@ -54,7 +54,7 @@ In **one message**, in parallel:
 1. `rm -rf /tmp/sp && git clone --depth 1 https://github.com/CAFEERON21br18/claude-skills /tmp/sp && rm -rf ./kit && cp -r /tmp/sp/study-pack/kit ./kit && cat kit/VERSION`
 2. List the user's artifacts (`Artifact` list, scope "all", limit 200).
 
-**Always the latest version.** This SKILL.md goes with **kit 6**. If `kit/VERSION` prints a higher number, this copy of the skill is out of date: read `/tmp/sp/study-pack/SKILL.md` and follow it instead, and say once at the end that the installed skill should be re-uploaded. Never use a copy of the skill or of the kit from project files, memory or an earlier chat: only the fresh clone. Read `kit/SCHEMA.md` after the form, not before.
+**Always the latest version.** This SKILL.md goes with **kit 6.1**. If `kit/VERSION` prints a higher number, this copy of the skill is out of date: read `/tmp/sp/study-pack/SKILL.md` and follow it instead, and say once at the end that the installed skill should be re-uploaded. Never use a copy of the skill or of the kit from project files, memory or an earlier chat: only the fresh clone. Read `kit/SCHEMA.md` after the form, not before.
 
 **Existing pack?** In the list, look for "Sílabo/Syllabus/Programa — <Course>", "Resumo — <Course>", "Revisão/Revision — <Course>", "Testes tipo/Tests — <Course>", "Mapa/Map/Carte — <Course>", "Plano — <Course>" or close names. Pass the matches to the form (`--existing "Name|Name"`): the student picks "new" or "update" **in the form**, never in a separate question. No course named yet → no `--existing`.
 
