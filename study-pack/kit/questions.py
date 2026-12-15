@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """study-pack kit — the personalization form: ALWAYS the same questions, in the same order, whatever was found.
 
-    python3 questions.py --lang pt [--existing "Name|Name"] [--from pack/pack.json] [--mine] [--calc] [--lesson-style] [--exam 2026-11-06] [--methods a,b] [--text]
+    python3 questions.py --lang pt [--existing "Name|Name"] [--from pack/pack.json] [--mine] [--calc] [--lesson-style] [--exam 2026-11-06] [--methods a,b] [--page]
 
 Prints the HTML for the one inline form (Visualizer show_widget, elicitation module). Pass it unchanged.
 The flags never add or remove a question: they only pre-select answers, so the form looks the same every time.
@@ -13,7 +13,9 @@ The student changes anything they like and presses Continue once, at the end.
 --lesson-style  the Notion page "lesson-style" is known to exist (pre-selects it)
 --exam          exam date already known (pre-fills the deadline and turns the plan on)
 --methods       learning methods to pre-select, comma-separated (from the app's study-profile quiz, or what the user said); add hansei to pre-select it
---text          prints the plain-text fallback instead (numbered questions, theme colors as hex)
+--page          prints the SAME form as a stand-alone page, for when the session has no inline-form (Visualizer) tool:
+                publish it as an artifact and give the link; its Continue button shows the answer line to paste back.
+There is no text version: the student always gets this exact form, never questions in a message.
 """
 import json, argparse, pathlib, html
 KIT = pathlib.Path(__file__).resolve().parent
@@ -148,30 +150,70 @@ def html_form(a):
     return (f'<h2 class="sr-only">{e(S["title"])}</h2><form class="elicit"><div class="elicit-header">{HEAD}<span>{e(S["title"])}</span></div><div class="elicit-body">{intro}{"".join(out)}</div>'
             f'<div class="elicit-footer"><button type="button" class="elicit-skip">{e(S["skip"])}</button><button type="button" class="elicit-submit">{e(S["go"])}</button></div></form>')
 
-def text_form(a):
-    S = L[a.lang]; T = json.load(open(KIT / 'themes.json', encoding='utf-8')); Q = S['q']; A = answers(a); out = [S['intro'], '']
-    ck = lambda on: ' ✓' if on else ''
-    rows = [
-        (S['pq'], ' · '.join([S['new'] + ck(A['pack'] == 'new')] + [S['upd'].format(n) + ck(A['pack'] == f'upd{i}') for i, n in enumerate(A['existing'])])),
-        (S['cq'], ' · '.join(S['chg'])),
-        (S['matq'], ''),
-        (Q[0], '\n' + '\n'.join(f'   {i}) {t["name"][a.lang]} — {t["light"]["band"]} / {t["light"]["bg"]} / {t["light"]["accent"]} / {t["light"]["accent2"]}{ck(A["theme"] == k)}' for i, (k, t) in enumerate([(k, t) for k, t in T.items() if not k.startswith('_')], 1)) + f'\n   7) {S["theme_other"]}'),
-        (Q[1], ' · '.join(f + ck(A['font'] == f) for f, _ in S['fonts']) + f' · {S["other"]}'),
-        (Q[2], ' · '.join(l + ck(k in A['features']) for k, l in zip(FEAT_KEYS, S['feat']))),
-        (Q[3], ' · '.join(l + (S['ls_hint'] if k == 'lesson-style' else '') + ck(k in A['format']) for k, l in zip(FMT_KEYS, S['fmt']))),
-        (Q[4], ' · '.join(l + ck(v == A['source']) for l, v in S['src'])),
-        (Q[5], ' · '.join(x + ck(v == A['count']) for x, v in [(S['all'], 'all'), ('3', '3'), ('5', '5'), ('8', '8'), ('10', '10')])),
-        (S['mq'], ' · '.join(l + ck(k in A['methods']) for k, l in zip(METHOD_KEYS, S['m']))),
-        (Q[6], ' · '.join(l + ck(A['lang'] == k) for k, l in (('pt', 'Português'), ('fr', 'Français'), ('en', 'English')))),
-        (Q[7], f'{S["yes"]}{ck(A["calc"] == "yes")} · {S["no"]}{ck(A["calc"] == "no")} · {S["auto"]}{ck(A["calc"] == "auto")}'),
-        (Q[8], f'{S["yes"]}{ck(A["tutor"] == "yes")} · {S["no"]}{ck(A["tutor"] == "no")}'),
-        (Q[9], f'{S["yes"]}{ck(A["plan"] == "yes")} · {S["no"]}{ck(A["plan"] == "no")}'),
-        (Q[10], A['deadline']),
-        (Q[11], f'{S["auto"]}{ck(A["hours"] == "auto")} · 1h · 2h · 3h · 4h'),
-    ]
-    for n, (q, opts) in enumerate(rows, 1):
-        out.append(f'{n}. {q} {opts}'.rstrip())
-    return '\n'.join(out)
+PAGE_UI = {
+ 'pt': {'copy': 'Copiar as respostas', 'copied': 'Copiado. Cola no chat do Claude e envia.', 'paste': 'Cola esta linha no chat do Claude e envia:'},
+ 'fr': {'copy': 'Copier les réponses', 'copied': 'Copié. Colle-le dans le chat de Claude et envoie.', 'paste': 'Colle cette ligne dans le chat de Claude et envoie :'},
+ 'en': {'copy': 'Copy the answers', 'copied': 'Copied. Paste it in the Claude chat and send.', 'paste': 'Paste this line in the Claude chat and send:'},
+}
+ANSWER_KEYS = [('pack', 'Pack'), ('changes', 'Changes'), ('material', 'Material'), ('theme', 'Theme'), ('font', 'Font'), ('features', 'Features'),
+               ('exercise_format', 'Exercise format'), ('source', 'Source'), ('per_topic', 'Per topic'), ('methods', 'Methods'), ('language', 'Language'),
+               ('graph_calc', 'Graph calc'), ('tutor', 'Tutor'), ('plan', 'Plan'), ('deadline', 'Deadline'), ('hours', 'Hours')]
+
+PAGE_CSS = """
+:root{--bg:#F2F2F7;--card:#fff;--ink:#1C1C1E;--muted:#6C6C70;--fill:#EFEFF4;--tint:#0A66D8;--tint-ink:#fff;--line:rgba(60,60,67,.18);color-scheme:light}
+@media (prefers-color-scheme:dark){:root{--bg:#000;--card:#1C1C1E;--ink:#F2F2F7;--muted:#AEAEB2;--fill:#2C2C2E;--tint:#409CFF;--tint-ink:#000;--line:rgba(235,235,245,.18);color-scheme:dark}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.4 -apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,system-ui,sans-serif;--text-muted:var(--muted)}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.elicit{max-width:760px;margin:24px auto 96px;padding:0 16px;display:flex;flex-direction:column;gap:16px}
+.elicit-header{display:flex;align-items:center;gap:10px;font-size:22px;line-height:28px;font-weight:700}
+.elicit-header svg{width:24px;height:24px;color:var(--tint)}
+.elicit-body{display:flex;flex-direction:column;gap:12px}
+.elicit-group{background:var(--card);border-radius:24px;padding:20px;display:flex;flex-direction:column;gap:12px}
+.elicit-question{font-size:17px;line-height:22px;font-weight:600}
+.elicit-pills{display:flex;flex-wrap:wrap;gap:8px}
+.elicit-pill{font:inherit;font-size:15px;color:var(--ink);background:var(--fill);border:2px solid transparent;border-radius:999px;padding:8px 14px;min-height:44px;cursor:pointer;text-align:left}
+.elicit-pill[aria-pressed="true"]{border-color:var(--tint);background:color-mix(in srgb,var(--tint) 12%,var(--card))}
+.elicit-pill[style*="border-radius:12px"]{border-radius:16px!important}
+.elicit-other,.elicit-textarea,.elicit-date{font:inherit;font-size:16px;color:var(--ink);background:var(--fill);border:0;border-radius:12px;padding:12px 14px;width:100%}
+.elicit-footer{position:sticky;bottom:0;display:flex;justify-content:flex-end;gap:8px;padding:12px 0;background:linear-gradient(transparent,var(--bg) 30%)}
+.elicit-skip,.elicit-submit,.copybtn{font:inherit;font-size:17px;font-weight:600;border:0;border-radius:999px;padding:12px 22px;min-height:44px;cursor:pointer}
+.elicit-skip{background:var(--fill);color:var(--ink)}
+.elicit-submit,.copybtn{background:var(--tint);color:var(--tint-ink)}
+.out{background:var(--card);border-radius:24px;padding:20px;display:flex;flex-direction:column;gap:12px}
+.out textarea{font:14px/1.5 ui-monospace,Menlo,monospace;color:var(--ink);background:var(--fill);border:0;border-radius:12px;padding:12px;width:100%;min-height:120px}
+.out .ok{color:var(--muted);font-size:15px;margin:0}
+"""
+
+PAGE_JS = r"""
+const f=document.querySelector('.elicit');
+f.addEventListener('click',e=>{const b=e.target.closest('.elicit-pill'); if(!b) return; const g=b.closest('.elicit-pills'); const multi=g.dataset.multi==='true';
+  const on=b.getAttribute('aria-pressed')==='true';
+  if(!multi) g.querySelectorAll('.elicit-pill').forEach(x=>x.removeAttribute('aria-pressed'));
+  if(multi&&on) b.removeAttribute('aria-pressed'); else b.setAttribute('aria-pressed','true');
+  const o=f.querySelector('.elicit-other[data-for="'+g.dataset.name+'"]'); if(o) o.hidden=!g.querySelector('[data-other][aria-pressed="true"]');});
+f.querySelectorAll('.elicit-other').forEach(o=>{const g=f.querySelector('.elicit-pills[data-name="'+o.dataset.for+'"]'); o.hidden=!g.querySelector('[data-other][aria-pressed="true"]');});
+const lbl=b=>b.innerText.replace(/\s+/g,' ').trim();
+function line(skip){
+  return KEYS.map(([k,name])=>{let v='';
+    const g=f.querySelector('.elicit-pills[data-name="'+k+'"]');
+    if(g){ v=[...g.querySelectorAll('[aria-pressed="true"]')].map(b=>b.hasAttribute('data-other')?((f.querySelector('.elicit-other[data-for="'+k+'"]')||{}).value||lbl(b)):lbl(b)).join(', '); }
+    else { const x=f.querySelector('[data-name="'+k+'"]'); v=x?x.value.trim():''; }
+    return name+': '+(v||'—');}).join(' · ')+(skip?' · (skipped: defaults)':'');
+}
+function show(skip){ const t=line(skip); let o=document.querySelector('.out');
+  if(!o){ o=document.createElement('div'); o.className='out'; o.innerHTML='<p><b>'+UI.paste+'</b></p><textarea readonly></textarea><button type="button" class="copybtn">'+UI.copy+'</button><p class="ok" hidden>'+UI.copied+'</p>'; f.appendChild(o);
+    o.querySelector('.copybtn').addEventListener('click',async()=>{const ta=o.querySelector('textarea'); try{await navigator.clipboard.writeText(ta.value);}catch(e){ta.select();document.execCommand('copy');} o.querySelector('.ok').hidden=false;}); }
+  o.querySelector('textarea').value=t; o.scrollIntoView({behavior:'smooth'}); }
+f.querySelector('.elicit-submit').addEventListener('click',()=>show(false));
+f.querySelector('.elicit-skip').addEventListener('click',()=>show(true));
+"""
+
+def page_form(a):
+    S = L[a.lang]
+    return (f'<!DOCTYPE html><html lang="{a.lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
+            f'<title>{e(S["title"])}</title><style>{PAGE_CSS}</style></head><body>{html_form(a)}'
+            f'<script>const KEYS={json.dumps(ANSWER_KEYS)};const UI={json.dumps(PAGE_UI[a.lang], ensure_ascii=False)};{PAGE_JS}</script></body></html>')
 
 if __name__ == '__main__':
     ap = argparse.ArgumentParser()
@@ -179,6 +221,6 @@ if __name__ == '__main__':
     ap.add_argument('--existing', default=''); ap.add_argument('--from', dest='from_', default='')
     ap.add_argument('--mine', action='store_true'); ap.add_argument('--calc', action='store_true')
     ap.add_argument('--lesson-style', action='store_true'); ap.add_argument('--exam', default='')
-    ap.add_argument('--text', action='store_true'); ap.add_argument('--methods', default='')
+    ap.add_argument('--page', action='store_true'); ap.add_argument('--methods', default='')
     a = ap.parse_args()
-    print(text_form(a) if a.text else html_form(a))
+    print(page_form(a) if a.page else html_form(a))

@@ -40,7 +40,7 @@
  "syllabus": ["Axiomas de corpo e de ordem de $\\mathbb R$", "…"],          // 2–6 bullets, ≤ 12 words each
  "resumo":   [CONCEPT | BLOCK, …],   // full explanation (Resumo): one CONCEPT per notion
  "examples": [EXAMPLE, …],      // ≥ 3 (Resumo)
- "lesson":   "resumo" | [CONCEPT | BLOCK, …],   // Revisão lesson: "resumo" = the same concepts (applications folded)
+ "lesson":   "resumo" | [CONCEPT | BLOCK, …],   // Revisão lesson: "resumo" = the key points of the Resumo concepts
  "worked":   EXAMPLE,           // one step-by-step example (Revisão)
  "exercises":[EXERCISE, …],     // Revisão
  "shortage": "Só há 2 exercícios teus neste tópico.",  // optional one-line notice

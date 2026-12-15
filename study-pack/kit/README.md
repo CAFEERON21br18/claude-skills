@@ -4,7 +4,7 @@ The fixed generator behind the `study-pack` skill. Same options ⇒ same pages f
 
 | File | What it does |
 |---|---|
-| `questions.py` | The one personalization form: always the same 16 questions in the same order (new pack or update, material, then the options); flags only pre-select answers (`--existing`, `--from pack.json`, `--methods`…), the student changes what they like and submits once. Themes shown with their colors. `--text` for the plain-text fallback. |
+| `questions.py` | The one personalization form: always the same 16 questions in the same order (new pack or update, material, then the options); flags only pre-select answers (`--existing`, `--from pack.json`, `--methods`…), the student changes what they like and submits once. Themes shown with their colors. `--page` prints the same form as a stand-alone page (artifact) for sessions without the inline-form tool; there is no text version. |
 | `SCHEMA.md` | The JSON Claude writes (`pack.json`, `topics/<n>.json`, `map.json`, `tests.json`) and the quality gate (explanations, complete corrections). |
 | `plan.py` | Makes `plan.json` (first pass, reviews at +1/+3/+7 days, a daily test at the end of each day when Testes is on, mixed test the day before, ~10 % free). The Plano page then adapts it live to the student's pace and test results. |
 | `tests.py` | Makes the skeleton of `tests.json` from the plan: daily tests, topic tests, full mock tests, with how many questions each needs. Extra arguments merge question files written in parallel (`{"<test id>": [questions]}`). |
