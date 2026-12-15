@@ -554,8 +554,13 @@
    "rule": "Regra",
    "result": "Resultado",
    "traps": "A evitar",
-   "showApply": "Ver as aplicações ({n})",
-   "goRule": "Rever a regra"
+   "goRule": "Rever a regra",
+   "keyRules": "O essencial",
+   "more": "Explicação completa e exemplos: {page} →"
+  },
+  "side": {
+   "hide": "Esconder os tópicos",
+   "show": "Mostrar os tópicos"
   }
  },
  "fr": {
@@ -1114,8 +1119,13 @@
    "rule": "Règle",
    "result": "Résultat",
    "traps": "À éviter",
-   "showApply": "Voir les applications ({n})",
-   "goRule": "Revoir la règle"
+   "goRule": "Revoir la règle",
+   "keyRules": "L'essentiel",
+   "more": "Explication complète et exemples : {page} →"
+  },
+  "side": {
+   "hide": "Masquer les thèmes",
+   "show": "Afficher les thèmes"
   }
  },
  "en": {
@@ -1673,8 +1683,13 @@
    "rule": "Rule",
    "result": "Result",
    "traps": "Watch out",
-   "showApply": "See the applications ({n})",
-   "goRule": "Back to the rule"
+   "goRule": "Back to the rule",
+   "keyRules": "Key points",
+   "more": "Full explanation and examples: {page} →"
+  },
+  "side": {
+   "hide": "Hide the topics",
+   "show": "Show the topics"
   }
  }
 }

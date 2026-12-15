@@ -151,7 +151,12 @@ function trackTopics(){
 function initSide(){
   const btn=$('#sideBtn'); if(!btn) return;
   const close=()=>{$('.side').classList.remove('open'); if(!$$('.drawer').some(d=>!d.hidden)) $('#scrim').hidden=true;};
-  btn.addEventListener('click',()=>{$('.side').classList.add('open'); $('#scrim').hidden=false;});
+  /* kit 7.1: on a wide screen the rail can be hidden (remembered); the "Topics" button brings it back */
+  const wide=()=>matchMedia('(min-width:901px)').matches;
+  const setOff=on=>{document.body.classList.toggle('side-off',on); lsSet(LSK('sideoff'),on?'1':''); btn.title=on?T.side.show:''; setTimeout(()=>dispatchEvent(new Event('resize')),0);};
+  if(lsGet(LSK('sideoff'))) setOff(true);
+  const hide=$('#sideHide'); if(hide) hide.addEventListener('click',()=>wide()?setOff(true):close());
+  btn.addEventListener('click',()=>{ if(wide()){ setOff(false); return; } $('.side').classList.add('open'); $('#scrim').hidden=false;});
   $('#scrim').addEventListener('click',close); $$('.side a').forEach(a=>a.addEventListener('click',close));
   document.addEventListener('keydown',e=>{if(e.key==='Escape') close();});
   window.closeSide=close;

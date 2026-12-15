@@ -492,7 +492,8 @@ def rail(pack, page, S):
         f'<li><a href="#{ {"silabo": "t", "resumo": "r", "revisao": "ch"}[page]}{t["n"]}" data-n="{t["n"]}"><span class="nn mono">{t["n"]}</span><span class="nt">{a(t["name"])}</span>'
         + (f'<span class="dots" data-n="{t["n"]}"></span>' if page == 'revisao' else '') + '</a></li>'
         for t in pack['topics'])
-    return f'<nav class="side" aria-label="{a(S["topics"])}"><span class="eyebrow sidelbl">{S["topics"]}</span><ol>{lis}</ol></nav>'
+    return (f'<nav class="side" aria-label="{a(S["topics"])}"><div class="sidehd"><span class="eyebrow sidelbl">{S["topics"]}</span>'
+            f'<button type="button" class="sidehide" id="sideHide" aria-label="{a(S["side"]["hide"])}" title="{a(S["side"]["hide"])}">{ICON_SIDE}</button></div><ol>{lis}</ol></nav>')
 
 def drawers(pack, page, S):
     F = pack['features']
@@ -532,48 +533,63 @@ def origin_label(x, S):
         return f"{o} · {S['origin']['reconstructed']}"
     return o
 
+ICON_SIDE = '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="2.5" y="3.5" width="15" height="13" rx="3"/><path d="M7.5 3.5v13"/><path d="M13 8l-2 2 2 2" stroke-linecap="round" stroke-linejoin="round"/></svg>'
 ICON_WARN = '<svg class="ic" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path d="M8.6 2.9a1.6 1.6 0 0 1 2.8 0l7 12.3A1.6 1.6 0 0 1 17 17.6H3a1.6 1.6 0 0 1-1.4-2.4zM10 7a1 1 0 0 0-1 1v3.6a1 1 0 0 0 2 0V8a1 1 0 0 0-1-1zm0 7.2a1.1 1.1 0 1 0 0 2.2 1.1 1.1 0 0 0 0-2.2z"/></svg>'
 ICON_OK = '<svg class="ic" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path d="M10 1.5a8.5 8.5 0 1 1 0 17 8.5 8.5 0 0 1 0-17zm3.9 5.4a1 1 0 0 0-1.4.1L9 11.1 7.4 9.5A1 1 0 0 0 6 10.9l2.4 2.4a1 1 0 0 0 1.5-.1l4.1-4.9a1 1 0 0 0-.1-1.4z"/></svg>'
 
-def concept_html(b, i, n, key_prefix, label_prefix, cx, pack, S, fold_apply=False):
-    """Kit 7 explanation: 1. what it is  2. the rules one by one  3. one short application per rule  (+ traps)."""
+def first_sentence(t):
+    """The first sentence of a text, never cut inside $…$ (for the short Revisão version)."""
+    t = str(t or '').strip(); m = False
+    for k, ch in enumerate(t):
+        if ch == '$':
+            m = not m
+        elif not m and ch in '.!?' and (k + 1 == len(t) or t[k + 1] in ' \n'):
+            return t[:k + 1]
+    return t
+
+def concept_html(b, i, n, key_prefix, label_prefix, cx, pack, S, short=False):
+    """Kit 7 explanation: 1. what it is  2. the rules one by one  3. one short application per rule  (+ traps).
+    short=True (Revisão that reuses the Resumo): only the key points — one-sentence intro, each rule's name and
+    statement, the traps — and a link to the full explanation with its applications in the Resumo.
+    Focus mode lights one part at a time (intro, one rule, one application, the traps), not the whole card."""
     C = S['concept']
     k = f'{key_prefix}{n}-b{i}'
     lbl = f'{label_prefix} {n} · {b["title"]}'
     rules = b['rules']
     pb = plot_btn(b.get('plot'), pack, S)
+    intro = first_sentence(b['intro']) if short else b['intro']
     head = (f'<header class="chd"><span class="eyebrow">{C["eyebrow"]}</span><h3>{inline(b["title"], cx)}</h3></header>'
-            f'<section class="csec cwhat"><h4>{C["what"]}</h4><div class="prose callout{mtx(b["intro"])}">{md(b["intro"], cx)}</div>'
+            f'<section class="csec cwhat fblk">' + ('' if short else f'<h4>{C["what"]}</h4>') + f'<div class="prose callout{mtx(intro)}">{md(intro, cx)}</div>'
             + (f'<div class="xact">{pb}</div>' if pb else '') + '</section>')
     lis = []
     for j, r in enumerate(rules, 1):
         when = f'<p class="rwhen{mtx(r["when"])}"><b>{C["when"]}</b> {inline(r["when"], cx)}</p>' if r.get('when') else ''
-        lis.append(f'<li class="rule" id="{k}-r{j}"><div class="rhead"><span class="rnum mono" aria-hidden="true">{j}</span><h5>{inline(r["name"], cx)}</h5></div>{when}'
-                   f'<div class="rbox prose{mtx(r["rule"])}">{md(r["rule"], cx)}</div>'
-                   f'<div class="rplain{mtx(r["explain"])}"><b>{C["inWords"]}</b> {md(r["explain"], cx)}</div></li>')
-    rules_h = f'<section class="csec crules"><h4>{C["rules"]}</h4><ol class="rlist">{"".join(lis)}</ol></section>'
-    apps = []
-    for j, r in enumerate(rules, 1):
-        x = r['example']
-        st = ''.join(f'<li><div class="sdo{mtx(s.get("do"))}">{md(s.get("do", ""), cx)}</div>'
-                     + (f'<div class="swhy">{md(s["why"], cx)}</div>' if s.get('why') else '') + '</li>' for s in x.get('steps', []))
-        apps.append(f'<div class="app"><a class="atag" href="#{k}-r{j}" title="{a(C["goRule"])}"><span class="rnum mono" aria-hidden="true">{j}</span>{C["rule"]} {j} · {inline(r["name"], cx)}</a>'
-                    f'<div class="aq prose{mtx(x["q"])}">{md(x["q"], cx)}</div><ol class="asteps">{st}</ol>'
-                    f'<div class="ares{mtx(x["answer"])}">{ICON_OK}<b>{C["result"]}</b> <span>{md(x["answer"], cx)}</span></div></div>')
-    if fold_apply:
-        apply_h = (f'<section class="csec capply"><details class="cfold"><summary><h4>{C["apply"]}</h4><span class="hint">{C["showApply"].format(n=len(rules))}</span>{CHEV_DOWN}</summary>'
-                   f'<div class="alist">{"".join(apps)}</div></details></section>')
+        plain = '' if short else f'<div class="rplain{mtx(r["explain"])}"><b>{C["inWords"]}</b> {md(r["explain"], cx)}</div>'
+        lis.append(f'<li class="rule fblk" id="{k}-r{j}"><div class="rhead"><span class="rnum mono" aria-hidden="true">{j}</span><h5>{inline(r["name"], cx)}</h5></div>{when}'
+                   f'<div class="rbox prose{mtx(r["rule"])}">{md(r["rule"], cx)}</div>{plain}</li>')
+    rules_h = f'<section class="csec crules"><h4>{C["keyRules"] if short else C["rules"]}</h4><ol class="rlist">{"".join(lis)}</ol></section>'
+    if short:
+        u = pack['urls'].get('resumo') or ''
+        apply_h = f'<a class="cmore" href="{a(u)}#r{n}-b{i}">{C["more"].format(page=S["page"]["resumo"])}</a>'
     else:
+        apps = []
+        for j, r in enumerate(rules, 1):
+            x = r['example']
+            st = ''.join(f'<li><div class="sdo{mtx(s.get("do"))}">{md(s.get("do", ""), cx)}</div>'
+                         + (f'<div class="swhy">{md(s["why"], cx)}</div>' if s.get('why') else '') + '</li>' for s in x.get('steps', []))
+            apps.append(f'<div class="app fblk"><a class="atag" href="#{k}-r{j}" title="{a(C["goRule"])}"><span class="rnum mono" aria-hidden="true">{j}</span>{C["rule"]} {j} · {inline(r["name"], cx)}</a>'
+                        f'<div class="aq prose{mtx(x["q"])}">{md(x["q"], cx)}</div><ol class="asteps">{st}</ol>'
+                        f'<div class="ares{mtx(x["answer"])}">{ICON_OK}<b>{C["result"]}</b> <span>{md(x["answer"], cx)}</span></div></div>')
         apply_h = f'<section class="csec capply"><h4>{C["apply"]}</h4><div class="alist">{"".join(apps)}</div></section>'
     traps = b.get('traps') or []
-    traps_h = (f'<section class="csec ctraps"><h4>{ICON_WARN}{C["traps"]}</h4><ul>' + ''.join(f'<li class="{mtx(t).strip()}">{md(t, cx)}</li>' for t in traps) + '</ul></section>') if traps else ''
-    return (f'<article class="concept blk fblk" id="{k}" data-note="{k}" data-topic="{n}" data-label="{a(lbl)}"><span class="nicon">{askb(S)}</span>'
+    traps_h = (f'<section class="csec ctraps fblk"><h4>{ICON_WARN}{C["traps"]}</h4><ul>' + ''.join(f'<li class="{mtx(t).strip()}">{md(t, cx)}</li>' for t in traps) + '</ul></section>') if traps else ''
+    return (f'<article class="concept blk{" short" if short else ""}" id="{k}" data-note="{k}" data-topic="{n}" data-label="{a(lbl)}"><span class="nicon">{askb(S)}</span>'
             + head + rules_h + apply_h + traps_h + '<div class="nslot"></div></article>')
 
-def block_html(b, i, n, key_prefix, label_prefix, cx, pack, S, fold_apply=False):
+def block_html(b, i, n, key_prefix, label_prefix, cx, pack, S, short=False):
     kind = b.get('kind', 'p')
     if kind == 'concept':
-        return concept_html(b, i, n, key_prefix, label_prefix, cx, pack, S, fold_apply)
+        return concept_html(b, i, n, key_prefix, label_prefix, cx, pack, S, short)
     k = f'{key_prefix}{n}-b{i}'
     title = b.get('title') or (S['kind'].get(kind, '') if kind != 'p' else '')
     lbl = f'{label_prefix} {n} · {title or S["kind"]["note"] + " " + str(i)}'
@@ -718,8 +734,8 @@ def page_revisao(pack, topics, S, cx):
     for t in pack['topics']:
         n = t['n']; tp = topics[n]
         lesson = tp.get('lesson') or []
-        same = lesson == 'resumo'   # the Revisão repeats the Resumo concepts, applications folded so the exercises come quickly
-        blocks = ''.join(block_html(b, i + 1, n, 'ch', S['page']['revisao'], cx, pack, S, fold_apply=same) for i, b in enumerate(tp.get('resumo', []) if same else lesson))
+        same = lesson == 'resumo'   # the Revisão shows the key points of the Resumo concepts, then the exercises
+        blocks = ''.join(block_html(b, i + 1, n, 'ch', S['page']['revisao'], cx, pack, S, short=same) for i, b in enumerate(tp.get('resumo', []) if same else lesson))
         w = tp.get('worked')
         wk = f'<h3 class="exh fblk">{S["workedExample"]}</h3><div class="xs">{example_html(w, n, 0, f"ch{n}-x0", cx, pack, S, open_=True)}</div>' if w else ''
         exs = MTH.sort_graded(pack, tp.get('exercises', []))
